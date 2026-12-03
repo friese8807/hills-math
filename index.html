@@ -114,19 +114,25 @@ function showLogin(msg) {
   };
 }
 
+let tries = 0;
 async function start() {
   if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(API_URL)) {
     document.getElementById('boot').innerHTML = '<p class="err">API 주소가 아직 들어 있지 않습니다.</p>'; return;
   }
   if (!store(KEY)) { showLogin(''); return; }
   const box = document.getElementById('boot');
-  box.innerHTML = '<div><img src="icon-180.png" alt=""><h1>힐스초등수학</h1><p class="muted">불러오는 중…</p></div>';
+  box.innerHTML = '<div><img src="icon-180.png" alt=""><h1>힐스초등수학</h1><p class="muted">불러오는 중…</p><div id="slow"></div></div>';
+  const my = ++tries;   // 다시 시도를 누르면 앞 요청의 늦은 응답은 버린다
+  const slow = setTimeout(() => { const el = document.getElementById('slow');
+    if (el && my === tries) el.innerHTML = '<p class="muted" style="word-break:keep-all;text-wrap:balance">연결이 느려요. 조금 더 기다리거나 다시 시도해 주세요.</p><button onclick="start()">다시 시도</button>'; }, 8000);
   let b;
   try { b = await api('boot'); } catch (e) {
+    clearTimeout(slow); if (my !== tries) return;
     if (store(KEY)) box.innerHTML = '<div><p class="err">' + esc(e.message) + '</p><button onclick="start()">다시 시도</button>' +
       '<p><a href="#" onclick="store(KEY, null); showLogin(\'\'); return false;">비밀번호 다시 넣기</a></p></div>';
     return;
   }
+  clearTimeout(slow); if (my !== tries) return;
   // 서버의 style·app 을 붙인다 (화면 수정은 Apps Script 배포만으로 반영된다)
   const tpl = document.createElement('template');
   tpl.innerHTML = b.style;
