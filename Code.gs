@@ -49,6 +49,33 @@ const API_FNS = ['boot', 'getAll', 'saveCheck', 'makeupNew', 'makeupAction', 'sa
   'addExpense', 'saveExpense', 'saveFixed', 'addFixed', 'saveClass', 'deleteClass', 'saveSettings'];
 const API_MAX_FAIL = 8, API_LOCK_SEC = 900;
 
+/* 속도(2026-12, 올포오션과 같은 방법): Utilities.formatDate 는 부를 때마다 구글 서버를 거쳐 느리다(목록 수백 줄이면 수십 초).
+   1990년 이후 한국 시각은 늘 UTC+9 라 계산으로 바로 만들고, 그 전(시트의 '시각만' 칸 = 1899-12-30)이나 처음 보는 형식은 Utilities 로 하고 결과를 기억한다 */
+var kstF0_ = {};
+function kstFmt_(d, f) {
+  var t = (d instanceof Date ? d : new Date(d)).getTime();
+  if (t > 6.3e11) {
+    var z = new Date(t + 324e5), x = z.toISOString(), Y = x.slice(0, 4), M = x.slice(5, 7), D = x.slice(8, 10), h = x.slice(11, 13), m = x.slice(14, 16), s = x.slice(17, 19);
+    switch (f) {
+      case 'yyyy-MM-dd': return Y + '-' + M + '-' + D;
+      case 'yyyyMMdd': return Y + M + D;
+      case 'yyyyMMddHHmm': return Y + M + D + h + m;
+      case 'yyyy-MM-dd HH:mm': return Y + '-' + M + '-' + D + ' ' + h + ':' + m;
+      case 'yyyy-MM-dd HH:mm:ss': return Y + '-' + M + '-' + D + ' ' + h + ':' + m + ':' + s;
+      case "yyyy-MM-dd'T'HH:mm": return Y + '-' + M + '-' + D + 'T' + h + ':' + m;
+      case "yyyy-MM-dd'T'HH:mm:ss": return Y + '-' + M + '-' + D + 'T' + h + ':' + m + ':' + s;
+      case 'MM/dd HH:mm': return M + '/' + D + ' ' + h + ':' + m;
+      case 'MM-dd HH:mm': return M + '-' + D + ' ' + h + ':' + m;
+      case 'HH:mm': return h + ':' + m;
+      case 'HH:mm:ss': return h + ':' + m + ':' + s;
+      case 'H': return String(+h);
+      case 'u': return String(z.getUTCDay() || 7);
+    }
+  }
+  var k = f + '|' + t;
+  return kstF0_[k] || (kstF0_[k] = Utilities.formatDate(new Date(t), 'Asia/Seoul', f));
+}
+
 function doPost(e) {
   let out;
   try {
@@ -150,7 +177,7 @@ function auth_() {
 }
 
 // ---------------- 시트 읽기/쓰기 ----------------
-function today_() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'); }
+function today_() { return kstFmt_(new Date(), 'yyyy-MM-dd'); }
 
 // 속도: 한 요청 안에서 같은 탭을 여러 번 찾지 않도록 기억한다. 머리글(열 수) 검사는 SCHEMA 가 바뀐 뒤 처음 한 번만 한다.
 const SHEETS_ = {};
@@ -201,7 +228,7 @@ Db_.prototype.all = function (key) {
       const o = {};
       cols.forEach((c, i) => {
         let v = i < r.length ? r[i] : '';
-        if (v instanceof Date) v = Utilities.formatDate(v, TZ, 'yyyy-MM-dd');
+        if (v instanceof Date) v = kstFmt_(v, 'yyyy-MM-dd');
         o[c[0]] = NUMS.has(c[0]) ? (Number(v) || 0) : String(v === null || v === undefined ? '' : v);
       });
       return o;
@@ -284,7 +311,7 @@ function getAll() { auth_(); return snapshot_(new Db_()); }
 
 function log_(label) {
   const sh = sheet_('log');
-  sh.appendRow([Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm:ss'), cell_(API_USER_ || Session.getActiveUser().getEmail() || ''), cell_(label)]);
+  sh.appendRow([kstFmt_(new Date(), 'yyyy-MM-dd HH:mm:ss'), cell_(API_USER_ || Session.getActiveUser().getEmail() || ''), cell_(label)]);
   if (Math.random() < 0.05) { const n = sh.getLastRow() - 1; if (n > 2000) sh.deleteRows(2, n - 1500); }  // 가끔 오래된 기록 정리
 }
 
