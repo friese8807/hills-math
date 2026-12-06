@@ -98,14 +98,57 @@ function call(fn, ...args) {
         render();
         toast(res && res.msg);
         resolve(res);
+        flushQ();
       })
       .withFailureHandler(err => {
         busy.hidden = true;
-        toast(String((err && err.message) || err).replace(/^Error:\s*/, ''), true);
+        const msg = String((err && err.message) || err).replace(/^Error:\s*/, '');
+        if (fn === 'saveCheck' && (!navigator.onLine || /연결하지 못했|network|connection|failed to fetch/i.test(msg))) {
+          queueCheck(args[0]); resolve({ queued: true }); return;   // 인터넷이 안 되면 휴대폰에 담아 두었다가 나중에 저장
+        }
+        toast(msg, true);
         reject(err);
       })[fn](...args);
   });
 }
+// ---- 저장 대기열: 인터넷이 끊겼을 때 누른 출석을 휴대폰에 담아 두고, 연결되면 차례로 보낸다 ----
+const QK = 'hills.q';
+const getQ = () => { try { return JSON.parse(localStorage.getItem(QK) || '[]'); } catch (e) { return []; } };
+const setQ = q => { try { q.length ? localStorage.setItem(QK, JSON.stringify(q)) : localStorage.removeItem(QK); } catch (e) { /* 저장소를 못 쓰면 대기열 없이 */ } };
+function applyLocal(p) {   // 화면에 바로 보이도록 내 휴대폰의 출결만 먼저 바꿔 둔다 (서버 규칙·보강은 저장될 때 맞춰짐)
+  let att = D.attendance.slice();
+  (p.rows || []).forEach(r => {
+    const i = att.findIndex(a => a.student_id === r.sid && a.class_id === p.class_id && a.date === p.date);
+    const st = r.status || (p.rest || r.hw ? '출석' : '');
+    if (!st) { if (i >= 0) att.splice(i, 1); return; }
+    const o = Object.assign({}, i >= 0 ? att[i] : { id: 0, date: p.date, student_id: r.sid, class_id: p.class_id, memo: '' }, { status: st, hw: r.hw || '' });
+    if (i >= 0) att[i] = o; else att.push(o);
+  });
+  D = Object.assign({}, D, { attendance: att });
+}
+function queueCheck(p) {
+  const q = getQ().filter(x => !(x.date === p.date && x.class_id === p.class_id)); q.push(p); setQ(q);
+  applyLocal(p); render();
+  toast('인터넷이 안 돼서 휴대폰에 담아 뒀어요. 연결되면 자동으로 저장돼요.');
+}
+let flushing = false;
+function flushQ() {
+  const q = getQ();
+  if (flushing || !q.length || !navigator.onLine) return;
+  flushing = true;
+  google.script.run.withSuccessHandler(res => {
+    flushing = false; setQ(getQ().slice(1));
+    if (res && res.part) D = Object.assign({}, D, res.part);
+    getQ().forEach(applyLocal);
+    if (!formDirty) { const y = MAIN.scrollTop; render(); MAIN.scrollTop = y; }
+    if (!getQ().length) toast('담아 둔 출석을 저장했어요'); else flushQ();
+  }).withFailureHandler(err => {
+    flushing = false;
+    const msg = String((err && err.message) || err);
+    if (!/연결하지 못했|network|connection|failed to fetch/i.test(msg)) { setQ(getQ().slice(1)); toast('담아 둔 출석 하나를 저장하지 못했어요: ' + msg.replace(/^Error:\s*/, ''), true); }
+  }).saveCheck(q[0]);
+}
+addEventListener('online', () => setTimeout(flushQ, 800));
 let toastTimer;
 function toast(msg, err) {
   if (!msg) return;
@@ -118,7 +161,7 @@ function toast(msg, err) {
 }
 
 // ================= 화면 전환 =================
-const UI_VER = '12-06g';
+const UI_VER = '12-06h';
 const MAIN = document.getElementById('main');
 // index.html 이 예전 것이어도 동작하도록, 앱 상자(#app)가 없으면 여기서 만든다
 let APP = document.getElementById('app');
@@ -151,6 +194,12 @@ function slideIn(dir) {
   MAIN.style.transform = '';
   MAIN.style.opacity = '';
 }
+// 지난 7일 중 수업이 있었는데 출석을 다 체크하지 않은 날 (오늘은 빼고)
+function missedDays() {
+  const out = [];
+  for (let i = 7; i >= 1; i--) { const d = addDays(D.today, -i), st = dayState(d).st; if (st === 'miss' || st === 'part') out.push(d); }
+  return out;
+}
 function render() {
   document.getElementById('brand-name').textContent = D.settings.academy;
   const tab = { student: 'students', studentEdit: 'students', feeSheet: 'students', message: 'students', mksheet: 'makeups' }[S.view] || S.view;
@@ -158,8 +207,9 @@ function render() {
     `<a href="#" data-go="${v}" class="${tab === v ? 'on' : ''}">${t}</a>`).join('');
   // 휴대폰: 메뉴 7개를 아래 탭바 한 줄에 (설정은 위 톱니, 새로고침은 위 ↻)
   const sb = document.querySelector('.top .set-btn'); if (sb) sb.classList.toggle('on', tab === 'settings');
+  const miss = missedDays().length, qn = getQ().length;
   document.getElementById('bnav').innerHTML = BNAV.map(([v, ic, t]) =>
-    `<a href="#" data-go="${v}" class="${tab === v ? 'on' : ''}"><span aria-hidden="true">${BIC(ic)}</span>${t}</a>`).join('');
+    `<a href="#" data-go="${v}" class="${tab === v ? 'on' : ''}"><span aria-hidden="true">${BIC(ic)}${v === 'check' && (miss || qn) ? `<i class="nb${qn ? ' q' : ''}">${qn ? '⏳' : miss}</i>` : ''}</span>${t}</a>`).join('');
   document.getElementById('more').hidden = true;
   MAIN.innerHTML = (VIEWS[S.view] || VIEWS.home)(S.p);
   formDirty = false;
@@ -198,6 +248,7 @@ VIEWS.home = () => {
   <div class="hk-card"><div class="hk-h">${sv('clock')}오늘 시간</div>
     <div class="hk-ax">${ax.join('')}</div><div class="hk-line">${ticks.join('')}</div><div class="hk-chips">${out.join('')}</div></div>
   ${wait.length ? `<a class="hk-alert" href="#" data-go="makeups">${sv('warn')}<span>보강 날짜 미정: ${wait.map(x => h(stu(x.student_id).name)).join(', ')}</span><i>›</i></a>` : ''}
+  ${(() => { const ms = missedDays(); return ms.length ? `<a class="hk-alert r" href="#" data-go="check" data-date="${ms[0]}">${sv('warn')}<span>출석 체크 안 한 날 ${ms.length}일: ${ms.map(mdw).join(', ')}</span><i>›</i></a>` : ''; })()}
   ${unpaid.length ? `<a class="hk-alert r" href="#" data-go="tuition">${sv('warn')}<span>미납 ${unpaid.length}건 ${won(unpaid.reduce((a, x) => a + x.amount, 0))}</span><i>›</i></a>` : ''}
   <div class="hk-card"><div class="hk-h">${sv('book')}오늘 수업</div>
     ${cls.map(x => `<a class="hk-cls" href="#" data-go="check" data-date="${t}"><b>${h(x.c.start)}</b><b>${h(x.c.name)}</b><span>출결 ${x.n}/${x.mem.length}</span>
@@ -246,6 +297,14 @@ function calHead(day, all) {
       <details class="cal-more"${S.p.month ? ' open' : ''}><summary>📅 한 달 달력 펼치기</summary><div class="cal-top">${mnav}</div>${monthGrid(month, day, all)}${calLegend()}</details></section>`;
 }
 
+// 결석 안내: 메시지 앱을 학부모 번호·내용이 채워진 채로 연다 (보내기는 직접)
+function absSms(s, day) {
+  const ph = digits(s.parent_phone);
+  if (!ph) return '';
+  const when = day === D.today ? `오늘(${mdw(day)})` : `${+day.slice(5, 7)}월 ${+day.slice(8)}일(${wd(day)})`;
+  return 'sms:' + ph + '&body=' + encodeURIComponent([`[${D.settings.academy}] 안녕하세요, ${s.name} 학부모님.`,
+    `${when} 수업에 ${s.name} 학생이 오지 않아 연락드립니다.`, '보강 날짜는 편하신 때를 말씀해 주시면 맞춰 드릴게요. 감사합니다.'].join('\n'));
+}
 // ---------- 출석체크 ----------
 VIEWS.check = p => {
   const day = p.date || D.today, all = !!p.all;
@@ -265,12 +324,14 @@ VIEWS.check = p => {
       const name = `${gt(s)}<a href="#" data-go="student" data-id="${s.id}"><b>${h(s.name)}</b></a>`;
       const note = s.memo ? `<small class="note-tag ck-note">📌 ${h(s.memo.length > 40 ? s.memo.slice(0, 40) + '…' : s.memo)}</small>` : '';
       const HW3 = [['완료', '✔', '했음'], ['일부', '△', '일부'], ['안함', '✖', '안함']];
+      const absMsg = a && a.status === '결석' ? absSms(s, day) : null;
       // 출석 입력 (2026-12 B안): 큰 출석 버튼 + 숙제 동그라미, 지각·조퇴·결석·보강은 접어 둠
       const other = a && a.status && a.status !== '출석';
       return `<div class="ckB" data-sid="${s.id}"><div class="ckB-main"><span class="ckB-nm"><span class="ckB-n1">${name}</span><span class="ckB-bd">${badges}</span></span>
           <span class="seg ckB-hw">${HW3.map(([v, i, t]) => R('hw', v, i, 'h-' + v)).join('')}</span>
           <span class="seg ckB-ok">${R('att', '출석', '출석', 'a-출석')}</span></div>
-          <details class="ckB-more"${other ? ' open' : ''}><summary>${other ? a.status : '지각·조퇴·결석·보강'}</summary><div class="seg">${['지각', '조퇴', '결석', '보강'].map(x => R('att', x, x, 'a-' + x)).join('')}</div></details>${note}</div>`;
+          <details class="ckB-more"${other ? ' open' : ''}><summary>${other ? a.status : '지각·조퇴·결석·보강'}</summary><div class="seg">${['지각', '조퇴', '결석', '보강'].map(x => R('att', x, x, 'a-' + x)).join('')}</div></details>
+          ${absMsg === null ? '' : absMsg ? `<a class="btn small ck-sms" href="${h(absMsg)}">💬 결석 안내 문자</a>` : `<small class="muted ck-sms">학부모 번호가 없어 결석 문자를 못 보내요 · <a href="#" data-go="studentEdit" data-id="${s.id}">번호 넣기</a></small>`}${note}</div>`;
     }).join('');
     return `<form class="card check-card" data-form="check" data-cid="${c.id}" data-date="${day}">
       <h2>${h(c.name)} <span class="badge ${att.length >= mem.length && mem.length ? 'green' : ''}">체크 ${att.length}/${mem.length}</span></h2>
@@ -291,6 +352,12 @@ VIEWS.check = p => {
     ${day !== D.today ? '<a class="btn small" href="#" data-go="check">오늘</a>' : ''}
     <a class="btn small" href="#" data-go="check" data-date="${day}" data-all="${all ? '' : 1}">${all ? '이 요일 반만' : '모든 반 보기'}</a></div>
   <p class="muted small">출결과 숙제를 누르고 <b>저장</b>하세요. <b>결석</b>은 보강 현황판에 자동으로 올라가고, <b>보강</b>은 남은 보강을 완료 처리합니다.</p>
+  ${(() => { const full = sortStudents(active().filter(s => list.some(c => c.id === s.class_id))).filter(s => { const cy = cyc(s); return !cy.monthly && cy.complete && cy.cells[cy.cells.length - 1] === day; });
+    return full.length ? `<section class="card mk-group g-full"><h2>💰 회차를 다 채운 학생 <span class="badge red">${full.length}명</span></h2>
+      <p class="muted small">수강료 안내를 보낼 차례예요.</p>
+      ${full.map(s => { const cy = cyc(s); return `<div class="row"><span class="grow">${gt(s)}<b>${h(s.name)}</b> <small class="muted">${cy.cycle}차 ${cy.used}/${cy.size} 끝</small></span>
+        <a class="btn small primary" href="#" data-go="message" data-id="${s.id}" data-kind="tuition">수강료 안내문</a></div>`; }).join('')}</section>` : ''; })()}
+  ${getQ().length ? `<p class="note small">⏳ 인터넷이 연결되면 저장할 출석 ${getQ().length}건이 휴대폰에 담겨 있어요.</p>` : ''}
   ${planned.length ? `<section class="card mk-group g-plan"><h2>오늘 보강 예정</h2>
     ${planned.map(x => `<div class="row"><span class="grow"><b>${h(stu(x.student_id).name)}</b> ${h(x.plan_time)}
       <small class="muted">${mdw(x.absent_date)} 결석분 · ${h(clsName(x.class_id))}</small></span>
@@ -961,6 +1028,7 @@ MAIN.addEventListener('change', e => { if (!e.target.closest('[data-nav], [data-
 let hiddenAt = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { hiddenAt = Date.now(); return; }
+  flushQ();
   if (!hiddenAt || Date.now() - hiddenAt < 60000 || formDirty || !document.getElementById('busy').hidden) return;
   google.script.run.withSuccessHandler(d => {
     if (formDirty) return;  // 받는 사이에 입력을 시작했으면 건드리지 않는다
@@ -974,4 +1042,5 @@ try {
   google.script.history.replace(S, null, 'home');
 } catch (e) { /* 무시 */ }
 render();
+setTimeout(flushQ, 1500);
 </script>

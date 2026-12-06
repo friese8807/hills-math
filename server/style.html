@@ -630,4 +630,12 @@ table.bkd td.sum { font-weight: 800; }
 .set-btn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .set-btn.on { background: rgba(255,255,255,.18); }
 @media (max-width: 640px) { .set-btn svg { width: 20px; height: 20px; } .bnav a { font-size: .68rem; letter-spacing: -.02em; } }
+/* 출석 메뉴 빨간 숫자 · 결석 문자 · 회차 끝 */
+.bnav a span { position: relative; }
+.bnav .nb { position: absolute; top: -4px; right: -9px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--red); color: #fff;
+  font: 800 .62rem/16px -apple-system, sans-serif; font-style: normal; text-align: center; }
+.bnav .nb.q { background: var(--orange); }
+.ck-sms { display: inline-flex; margin-top: .35rem; }
+small.ck-sms { display: block; }
+.g-full { border-left: 4px solid var(--orange); }
 </style>
