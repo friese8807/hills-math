@@ -673,4 +673,38 @@ small.ck-sms { display: block; }
 .mkA-more > summary::-webkit-details-marker { display: none; } .mkA-more[open] > summary { background: var(--soft); }
 .mkA-menu { margin-top: .5rem; padding-top: .5rem; border-top: 1px dashed var(--line); }
 .mkA-links { text-align: center; font-size: .85rem; color: var(--muted); } .mkA-links a { color: var(--muted); } .mkA-links a.on { color: var(--primary); font-weight: 700; }
+
+/* 보강완료표 B · 지출 B */
+.xs-chips { display: flex; gap: .3rem; overflow-x: auto; margin: .3rem 0 .6rem; } .xs-chips a { padding: .35rem .8rem; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--text); font-size: .85rem; font-weight: 700; white-space: nowrap; text-decoration: none; } .xs-chips a.on { background: var(--board); color: #fff; border-color: var(--board); }
+.xs-tools { display: flex; gap: .35rem; margin: .6rem 0; } .xs-tools .btn { flex: 1; min-height: 2.6rem; }
+.xb-sum { display: grid; grid-template-columns: repeat(4, 1fr); gap: .3rem; } .xb-sum div { background: var(--card); border: 1px solid var(--line); border-radius: 12px; text-align: center; padding: .4rem 0; } .xb-sum small { display: block; color: var(--muted); font-size: .75rem; } .xb-sum b { font-size: 1.4rem; } .xb-sum .green b { color: var(--green); } .xb-sum .red b { color: var(--red); }
+.xb-bar { position: relative; height: 1.3rem; background: var(--soft); border-radius: 999px; margin: .5rem 0; overflow: hidden; } .xb-bar i { position: absolute; inset: 0 auto 0 0; background: var(--green); border-radius: 999px; } .xb-bar span { position: relative; display: block; text-align: center; font-size: .75rem; font-weight: 700; line-height: 1.3rem; }
+.xb-tbl { padding: .2rem .5rem; } .xb-tbl table { width: 100%; border-collapse: collapse; font-size: .85rem; } .xb-tbl th { text-align: left; color: var(--muted); font-size: .72rem; font-weight: 600; padding: .4rem .2rem; border-bottom: 2px solid var(--line); }
+.xb-tbl td { padding: .5rem .2rem; border-bottom: 1px solid var(--line); white-space: nowrap; } .xb-tbl tr:nth-child(even) td { background: color-mix(in srgb, var(--soft) 45%, transparent); } .xb-tbl td small { display: block; color: var(--muted); font-size: .68rem; margin-left: 1.6rem; }
+.xb-st { display: inline-block; min-width: 2.8rem; text-align: center; border-radius: 999px; padding: .1rem .4rem; font-size: .75rem; font-weight: 700; background: var(--soft); } .xb-st.green { background: var(--soft-green); color: var(--green); } .xb-st.red { background: var(--soft-red); color: var(--red); } .xb-st.yellow { background: var(--soft-yellow); color: var(--orange); }
+.xm-sum { display: grid; grid-template-columns: repeat(3, 1fr); gap: .3rem; margin-bottom: .3rem; } .xm-sum div { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: .45rem .3rem; text-align: center; } .xm-sum small { display: block; font-size: .72rem; color: var(--muted); } .xm-sum b { font-size: .98rem; } .xm-sum b.green { color: var(--green); } .xm-sum b.red { color: var(--red); } .xm-sum .hl { background: var(--board); color: #fff; border-color: var(--board); } .xm-sum .hl small { color: #d9e7df; }
+.xm-bar { display: grid; grid-template-columns: 7.2rem 1fr auto; align-items: center; gap: .4rem; margin: .35rem 0; font-size: .85rem; } .xm-bar i { height: .7rem; border-radius: 999px; background: var(--primary); } .xm-bar b { font-size: .82rem; }
+.xm-it { display: flex; align-items: center; gap: .5rem; padding: .5rem 0; border-bottom: 1px solid var(--line); } .xm-it:last-child { border: 0; } .xm-ic { width: 2.1rem; height: 2.1rem; border-radius: 10px; background: var(--soft); display: flex; align-items: center; justify-content: center; } .xm-it small { display: block; color: var(--muted); font-size: .72rem; } .xm-ed { border: 0; background: none; color: var(--muted); font-size: 1rem; }
+.xm-fix h2 small { font-weight: 500; font-size: .75rem; } .xm-fr { display: flex; align-items: center; gap: .5rem; padding: .35rem 0; } .xm-fr span { flex: 1; } .xm-fix .btn { width: 100%; margin-top: .3rem; }
+.xq-cats { display: grid; grid-template-columns: repeat(3, 1fr); gap: .35rem; } .xq-cats button { border: 1px solid var(--line); background: var(--soft); border-radius: 12px; padding: .45rem 0; font: inherit; font-size: .8rem; font-weight: 700; color: var(--text); display: flex; flex-direction: column; align-items: center; } .xq-cats button span { font-size: 1.3rem; } .xq-cats button.on { background: var(--board); color: #fff; border-color: var(--board); }
+.xq-amt { display: flex; align-items: baseline; gap: .3rem; margin: .6rem 0 .3rem; } .xq-amt input { flex: 1; font-size: 1.8rem; font-weight: 800; text-align: right; border: 0; border-bottom: 2px solid var(--primary); background: none; color: var(--text); width: 100%; }
+.xq-quick, .xq-day { display: flex; gap: .3rem; margin: .35rem 0; } .xq-quick button, .xq-day button { flex: 1; border: 1px solid var(--line); background: var(--card); border-radius: 10px; min-height: 2.3rem; font: inherit; font-size: .85rem; font-weight: 700; color: var(--text); } .xq-day button.on { background: var(--soft-green); border-color: var(--green); color: var(--green); }
+.xq-memo { width: 100%; box-sizing: border-box; } .xq-go { width: 100%; min-height: 2.8rem; margin-top: .3rem; }
+/* 2026-12 지출 B · 보강완료표 B 보정 */
+.print-only { display: none; }
+@media print { .print-only { display: revert !important; } .xb-tbl td.print-only { min-width: 3.5rem; border-left: 1px solid #000; } .xb-sum, .xb-bar { break-inside: avoid; } }
+.xb-tbl td a { color: inherit; text-decoration: none; font-weight: 700; }
+.xs-tools a.btn { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+.xq-cats label { display: block; margin: 0; } .xq-cats input { position: absolute; opacity: 0; pointer-events: none; }
+.xq-cats span { border: 1px solid var(--line); background: var(--soft); border-radius: 12px; padding: .45rem 0; font-size: .8rem; font-weight: 700; color: var(--text); display: flex; flex-direction: column; align-items: center; }
+.xq-cats span i { font-style: normal; font-size: 1.3rem; } .xq-cats input:checked + span { background: var(--board); color: #fff; border-color: var(--board); }
+.xq-day label { flex: 1; position: relative; display: flex; align-items: center; justify-content: center; border: 1px solid var(--line); background: var(--card); border-radius: 10px; min-height: 2.3rem; font-size: .85rem; font-weight: 700; margin: 0; }
+.xq-day label input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; padding: 0; border: 0; }
+.xq-day label.on { background: var(--soft-green); border-color: var(--green); color: var(--green); }
+details.xm-it { display: block; padding: 0; } details.xm-it > summary { display: flex; align-items: center; gap: .5rem; padding: .5rem 0; list-style: none; cursor: pointer; } details.xm-it > summary::-webkit-details-marker { display: none; }
+details.xm-it[open] > summary { color: var(--primary); } .xm-edit { padding: 0 0 .6rem; } .xm-it summary small { display: block; color: var(--muted); font-size: .72rem; font-weight: 500; }
+.xm-fix .xm-fr { display: grid !important; grid-template-columns: 1.4rem 1fr auto; align-items: center; gap: .5rem; margin: 0; } .xm-fr input { width: 1.2rem !important; height: 1.2rem; min-height: 0 !important; margin: 0; } .xm-fr span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.xm-fe { display: grid; grid-template-columns: 6.5rem 1fr 5.5rem; gap: .3rem; margin-bottom: .3rem; } .xm-fe > * { min-width: 0; }
+.xm-fix details summary { margin-top: .4rem; color: var(--muted); font-size: .85rem; }
+table.num tr.sum th { border-top: 2px solid var(--line); }
 </style>

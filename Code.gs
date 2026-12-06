@@ -46,7 +46,7 @@ const TZ = 'Asia/Seoul';
 let API_USER_ = '';
 const API_FNS = ['boot', 'getAll', 'saveCheck', 'makeupNew', 'makeupAction', 'saveStudent', 'setNote', 'saveFeeSheet',
   'setFeeAll', 'deleteStudent', 'addScore', 'addConsult', 'deleteRow', 'tuitionAction', 'generateMonthly', 'addBill',
-  'addExpense', 'saveClass', 'deleteClass', 'saveSettings'];
+  'addExpense', 'saveExpense', 'saveFixed', 'addFixed', 'saveClass', 'deleteClass', 'saveSettings'];
 const API_MAX_FAIL = 8, API_LOCK_SEC = 900;
 
 function doPost(e) {
@@ -255,7 +255,7 @@ function snapshot_(db, keys) {
   const out = { today: today_() };
   SNAP_TABS_.forEach(k => { out[k] = db.all(k); });
   return Object.assign(out, {
-    settings: { academy: st.academy || '힐스초등수학', account: st.account || '', closing: st.closing || '',
+    settings: { academy: st.academy || '힐스초등수학', account: st.account || '', closing: st.closing || '', fixed: fixedOf_(st.fixed),
       backup: PropertiesService.getScriptProperties().getProperty('LAST_BACKUP') || '' },
     consts: { ATT, HW, STATUS, BILLING, METHODS, EXP_CATS },
     me: API_USER_ || String(Session.getActiveUser().getEmail() || ''), users: API_USER_ ? [] : allowedEmails_(),
@@ -617,10 +617,44 @@ function addBill(p) {
 // ---------------- 지출 ----------------
 function addExpense(p) {
   return run_('지출 추가', db => {
-    const amount = int_(p.amount);
-    if (amount <= 0) throw new Error('금액을 입력하세요.');
-    db.insert('expenses', { date: date_(p.date, today_()), category: choice_(p.category, EXP_CATS, '기타'), amount, memo: str_(p.memo, 200) });
-    return { msg: '지출을 추가했어요' };
+    db.insert('expenses', expenseOf_(p));
+    return { msg: '지출을 적었어요' };
+  });
+}
+
+function expenseOf_(p) {
+  const amount = int_(p.amount);
+  if (amount <= 0) throw new Error('금액을 입력하세요.');
+  return { date: date_(p.date, today_()), category: choice_(p.category, EXP_CATS, '기타'), amount, memo: str_(p.memo, 200) };
+}
+function saveExpense(p) {
+  return run_('지출 수정', db => { Object.assign(db.get('expenses', p.id), expenseOf_(p)); db.touch('expenses'); return { msg: '지출을 고쳤어요' }; });
+}
+// 매달 고정 지출(임대료·관리비 등) 목록: 설정 탭의 fixed 칸에 JSON 으로 둔다
+function fixedOf_(v) {
+  try { const a = JSON.parse(String(v || '[]')); return Array.isArray(a) ? a.slice(0, 20) : []; } catch (e) { return []; }
+}
+function saveFixed(list) {
+  return run_('고정 지출 저장', db => {
+    const clean = [].concat(list || []).slice(0, 20).map(x => ({ category: choice_(x.category, EXP_CATS, '기타'), memo: str_(x.memo, 50), amount: int_(x.amount) }))
+      .filter(x => x.amount > 0);
+    db.set('settings', db.all('settings').filter(r => r.key !== 'fixed').concat([{ key: 'fixed', value: JSON.stringify(clean) }]));
+    return { msg: '고정 지출을 저장했어요' };
+  });
+}
+function addFixed(month, idxs) {
+  return run_('고정 지출 넣기', db => {
+    const m = month_(month), st = {};
+    db.all('settings').forEach(r => { st[r.key] = r.value; });
+    const list = fixedOf_(st.fixed), ex = db.all('expenses');
+    const day = today_().slice(0, 7) === m ? today_() : m + '-01';
+    let n = 0;
+    [].concat(idxs || []).map(Number).forEach(i => {
+      const f = list[i];
+      if (!f || ex.some(x => x.date.slice(0, 7) === m && x.category === f.category && x.memo === (f.memo || f.category))) return;
+      db.insert('expenses', { date: day, category: f.category, amount: f.amount, memo: f.memo || f.category }); n++;
+    });
+    return { msg: n ? `고정 지출 ${n}건을 넣었어요` : '이미 다 넣었어요' };
   });
 }
 
@@ -650,7 +684,7 @@ function deleteClass(id) {
 function saveSettings(p) {
   return run_('설정 저장', db => {
     const v = { academy: str_(p.academy, 50) || '힐스초등수학', account: str_(p.account, 100), closing: str_(p.closing, 100) };
-    db.set('settings', Object.keys(v).map(k => ({ key: k, value: v[k] })));
+    db.set('settings', db.all('settings').filter(r => !(r.key in v)).concat(Object.keys(v).map(k => ({ key: k, value: v[k] }))));
     return { msg: '설정을 저장했어요' };
   });
 }
