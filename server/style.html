@@ -714,4 +714,18 @@ table.num tr.sum th { border-top: 2px solid var(--line); }
 .gf span { font-weight: 800; font-size: .86rem; white-space: nowrap; }
 .gf small { font-size: .68rem; font-weight: 600; color: var(--muted); margin-top: .1rem; }
 .gf.on small { color: #e3efe8; }
+
+/* 성별·수강료·특이사항 B: 한 줄 표 */
+.fs-card { padding: .2rem .7rem; }
+.fs-nm { display: flex; align-items: center; gap: .25rem; min-width: 0; } .fs-nm b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .fs-nm small { color: var(--muted); font-size: .68rem; white-space: nowrap; }
+.fs-sx { display: inline-flex; gap: 0; margin: 0 !important; } .fs-sx label { margin: 0; } .fs-sx span { min-height: 2.1rem !important; min-width: 2.1rem; padding: 0 .45rem !important; font-size: .85rem; border-radius: 0 !important; display: flex; align-items: center; justify-content: center; }
+.fs-sx label:first-child span { border-radius: 8px 0 0 8px !important; } .fs-sx label:last-child span { border-radius: 0 8px 8px 0 !important; margin-left: -1px; }
+.fs-fee { position: relative; display: block; } .fs-fee input { width: 100%; box-sizing: border-box; text-align: right; padding-right: 1.6rem !important; min-height: 2.3rem !important; font-weight: 700; margin: 0; }
+.fs-fee i { position: absolute; right: .5rem; top: 50%; transform: translateY(-50%); font-style: normal; font-size: .8rem; color: var(--muted); }
+.fsB-h, .fsB-l { display: grid; grid-template-columns: 1fr 4.4rem 7rem 1.9rem; align-items: center; gap: .35rem; }
+.fsB-h { font-size: .7rem; color: var(--muted); padding: .4rem 0 .2rem; border-bottom: 2px solid var(--line); }
+.sheet-row.fsB-row { display: block; padding: .4rem 0; }
+.fsB-mi { border: 0; background: none; font-size: 1.05rem; padding: 0; min-height: 2.1rem; opacity: .22; cursor: pointer; } .fsB-mi.on, .fsB-row.open .fsB-mi { opacity: 1; }
+.fsB-row .fs-memo { display: none; width: 100%; box-sizing: border-box; margin: .35rem 0 0; min-height: 2.2rem; } .fsB-row.open .fs-memo { display: block; }
+@media (max-width: 360px) { .fsB-h, .fsB-l { grid-template-columns: 1fr 4.2rem 6.2rem 1.7rem; } }
 </style>

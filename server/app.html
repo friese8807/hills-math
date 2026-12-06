@@ -175,7 +175,7 @@ function mkUndo(id) {
 }
 
 // ================= 화면 전환 =================
-const UI_VER = '12-06n';
+const UI_VER = '12-06o';
 const MAIN = document.getElementById('main');
 // index.html 이 예전 것이어도 동작하도록, 앱 상자(#app)가 없으면 여기서 만든다
 let APP = document.getElementById('app');
@@ -700,16 +700,20 @@ VIEWS.studentEdit = p => {
     <button class="primary sticky">저장</button></form>`;
 };
 
-VIEWS.feeSheet = () => `<div class="head"><h1>성별 · 수강료 · 특이사항 입력</h1></div>
-  <p class="muted small">학생마다 금액과 특이사항을 적고 맨 아래 <b>저장</b>을 누르세요. 회차제는 8회 묶음 금액, 월정액은 한 달 금액입니다.
-    금액을 바꾸면 아직 안 낸 청구도 새 금액으로 바뀝니다(이미 낸 것은 그대로).</p>
-  <form class="form" data-form="fee-sheet"><section class="card">
-  ${sortStudents(active()).map(s => `<div class="sheet-row" data-sid="${s.id}">
-    <div class="nm">${gt(s)}<b class="nm-${sxc(s)}">${h(s.name)}</b> <small class="muted">${h(s.billing)}${s.billing === '회차제' ? ' ' + s.cycle_size + '회' : ''}</small>
-      <span class="seg sxseg">${['남', '여'].map(g => `<label><input type="radio" name="gender_${s.id}" value="${g}" ${s.gender === g ? 'checked' : ''}><span class="sx-${g === '남' ? 'm' : 'f'}">${g === '남' ? '👦 남' : '👧 여'}</span></label>`).join('')}</span></div>
-    <label>수강료(원)<input name="fee" inputmode="numeric" value="${s.fee || ''}" placeholder="예: 200000"></label>
-    <label>특이사항<textarea name="memo" maxlength="2000" rows="2">${h(s.memo)}</textarea></label></div>`).join('') || '<p class="muted">재원생이 없습니다.</p>'}
-  </section><button class="primary sticky">저장</button></form>`;
+// 성별·수강료·특이사항 (2026-12 B안: 한 줄 표, 📌 누르면 특이사항)
+VIEWS.feeSheet = () => {
+  const list = sortStudents(active());
+  return `<div class="head"><h1>성별 · 수강료 · 특이사항</h1><span class="muted small">${list.length}명</span></div>
+  <form class="form fsB" data-form="fee-sheet"><section class="card fs-card"><div class="fsB-h"><span>이름</span><span>성별</span><span>수강료</span><span></span></div>
+  ${list.map(s => `<div class="sheet-row fsB-row" data-sid="${s.id}"><div class="fsB-l">
+      <span class="fs-nm">${gt(s)}<b class="nm-${sxc(s)}">${h(s.name)}</b><small>${s.billing === '회차제' ? s.cycle_size + '회' : '월'}</small></span>
+      <span class="seg fs-sx">${['남', '여'].map(g => `<label><input type="radio" name="gender_${s.id}" value="${g}" ${s.gender === g ? 'checked' : ''}><span class="sx-${g === '남' ? 'm' : 'f'}">${g}</span></label>`).join('')}</span>
+      <span class="fs-fee"><input name="fee" inputmode="numeric" value="${s.fee ? Number(s.fee).toLocaleString('ko-KR') : ''}" placeholder="0" aria-label="${h(s.name)} 수강료"><i>원</i></span>
+      <button type="button" class="fsB-mi${s.memo ? ' on' : ''}" data-act="fs-memo" aria-label="${h(s.name)} 특이사항">📌</button></div>
+    <input class="fs-memo" name="memo" maxlength="2000" value="${h(s.memo)}" placeholder="특이사항 적기" aria-label="${h(s.name)} 특이사항"></div>`).join('') || '<p class="muted">재원생이 없습니다.</p>'}
+  </section><button class="primary sticky">저장</button></form>
+  <p class="muted small" style="text-align:center">📌가 진하면 특이사항이 있어요. 금액을 바꾸면 아직 안 낸 청구도 새 금액으로 바뀌어요(낸 것은 그대로).</p>`;
+};
 
 // ---------- 학부모 안내문 ----------
 // ---------- 월말 안내문 한 번에 (2026-12 C안: 학생마다 한마디 적고 💬) ----------
@@ -1033,6 +1037,7 @@ document.addEventListener('click', e => {
     case 'class-del': ask('이 반을 숨길까요? 반 학생들은 ‘반 없음’이 됩니다.', () => call('deleteClass', +ds.id)); break;
     case 'del-student': ask('정말 모든 기록을 삭제할까요? 되돌릴 수 없습니다.', () => call('deleteStudent', +ds.id).then(() => go('students', {}, true))); break;
     case 'print': window.print(); break;
+    case 'fs-memo': { const r = a.closest('.fsB-row'); r.classList.toggle('open'); if (r.classList.contains('open')) r.querySelector('.fs-memo').focus(); break; }
     case 'copy-mk': { const cf = +ds.cid || 0; copyText(mkText(D.makeups.filter(x => x.absent_date.startsWith(ds.month) && (!cf || x.class_id === cf)).sort((a, b) => a.absent_date < b.absent_date ? -1 : 1), ds.month, D.classes.find(c => c.id === cf)), '보강 현황을 복사했어요'); break; }
     case 'amt': { const inp = a.closest('form').querySelector('[name=amount]'), cur = +String(inp.value).replace(/\D/g, '') || 0;
       inp.value = +ds.n ? (cur + +ds.n).toLocaleString('ko-KR') : ''; break; }
