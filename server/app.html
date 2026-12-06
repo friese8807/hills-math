@@ -150,18 +150,32 @@ function flushQ() {
 }
 addEventListener('online', () => setTimeout(flushQ, 800));
 let toastTimer;
-function toast(msg, err) {
+let undoFn = null;
+function toast(msg, err, undo) {
   if (!msg) return;
   const t = document.getElementById('toast');
   t.textContent = msg;
-  t.className = 'toast' + (err ? ' err' : '');
+  undoFn = undo || null;
+  if (undo) { const b = document.createElement('button'); b.className = 'undo'; b.textContent = '되돌리기'; t.appendChild(b); }
+  t.className = 'toast' + (err ? ' err' : '') + (undo ? ' has-undo' : '');
   t.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { t.hidden = true; }, err ? 5000 : 2200);
+  toastTimer = setTimeout(() => { t.hidden = true; undoFn = null; }, err ? 5000 : undo ? 7000 : 2200);
+}
+document.addEventListener('click', e => {
+  if (!e.target.closest('#toast .undo') || !undoFn) return;
+  const f = undoFn; undoFn = null; document.getElementById('toast').hidden = true; f();
+});
+// 보강 버튼을 누른 뒤 '되돌리기': 누르기 전 상태로 돌린다
+function mkUndo(id) {
+  const x = Object.assign({}, D.makeups.find(y => y.id === id) || {});
+  return res => { if (!res || res.queued || !x.id) return;
+    toast(res.msg || '저장했어요', false, () => call('makeupAction', id, 'restore',
+      { status: x.status, plan_date: x.plan_date, plan_time: x.plan_time, done_date: x.done_date, memo: x.memo })); };
 }
 
 // ================= 화면 전환 =================
-const UI_VER = '12-06k';
+const UI_VER = '12-06l';
 const MAIN = document.getElementById('main');
 // index.html 이 예전 것이어도 동작하도록, 앱 상자(#app)가 없으면 여기서 만든다
 let APP = document.getElementById('app');
@@ -500,7 +514,7 @@ VIEWS.makeups = p => {
   const open = D.makeups.filter(x => x.status === '대기' || x.status === '예정').sort(byAbs);
   const wait = open.filter(x => x.status === '대기');
   const plan = open.filter(x => x.status === '예정').sort((a, b) => a.plan_date < b.plan_date ? -1 : 1);
-  const done = D.makeups.filter(x => x.status === '완료' && x.done_date.startsWith(thisMonth())).sort((a, b) => a.done_date < b.done_date ? 1 : -1);
+  const since = addDays(t, -45), done = D.makeups.filter(x => (x.status === '완료' && x.done_date >= since) || (x.status === '취소' && x.absent_date >= since)).sort((a, b) => (b.done_date || b.absent_date) < (a.done_date || a.absent_date) ? -1 : 1);
   const tab = p.tab === 'all' ? 'all' : p.tab || (wait.length || !plan.length ? 'wait' : 'plan');
   const left = sid => open.filter(x => x.student_id === sid);
   // B: 학생별 남은 횟수 + ＋1 했어요(가장 오래된 결석부터 오늘 날짜로 완료)
@@ -521,16 +535,17 @@ VIEWS.makeups = p => {
         <div class="mkA-go"><button class="btn primary" data-act="mk-done" data-id="${x.id}" data-date="${day}">✔ 보강했어요${day !== t ? ` (${md(day)})` : ''}</button></div>${mkMore(x)}</div>`; }).join('');
   } else if (tab === 'done') {
     list = done.map(x => `<div class="mkA done"><div class="mkA-top"><span class="mkA-nm">${name(stu(x.student_id))}<small>${md(x.absent_date)} 결석분${x.memo ? ' · ' + h(x.memo) : ''}</small></span>
-      <span class="badge green">${md(x.done_date)} 완료</span></div>${mkMore(x)}</div>`).join('');
+      ${x.status === '완료' ? `<span class="badge green">${md(x.done_date)} 완료</span>` : '<span class="badge">안 함</span>'}</div>
+      <div class="mkA-go"><button class="btn small" data-act="mk-reopen" data-id="${x.id}">↩ 되돌리기</button></div>${mkMore(x)}</div>`).join('');
   } else {
     const rows = D.makeups.filter(x => x.absent_date.startsWith(month)).sort(byAbs);
     list = `<div class="head"><a class="btn" href="#" data-go="makeups" data-tab="all" data-month="${monthShift(month, -1)}">‹</a>
       <h2>${month.slice(0, 4)}년 ${+month.slice(5)}월 결석분</h2><a class="btn" href="#" data-go="makeups" data-tab="all" data-month="${monthShift(month, 1)}">›</a></div>
       <section class="card">${rows.map(mkRow).join('') || '<p class="muted">이 달 결석 기록이 없습니다.</p>'}</section>`;
   }
-  const empty = { wait: '날짜 정할 보강이 없어요 👍', plan: '날짜 잡힌 보강이 없어요', done: '이번 달 끝난 보강이 아직 없어요' }[tab];
+  const empty = { wait: '날짜 정할 보강이 없어요 👍', plan: '날짜 잡힌 보강이 없어요', done: '최근 45일 동안 끝난 보강이 없어요' }[tab];
   return `<div class="head"><h1>보강 <small class="muted">남은 ${open.length}번</small></h1><a class="btn small" href="#" data-act="mk-add">＋ 결석 등록</a></div>
-  <nav class="mkA-tabs">${[['wait', '날짜 정하기', wait.length, 'red'], ['plan', '보강할 것', plan.length, 'yellow'], ['done', '이번 달 끝', done.length, 'green']]
+  <nav class="mkA-tabs">${[['wait', '날짜 정하기', wait.length, 'red'], ['plan', '보강할 것', plan.length, 'yellow'], ['done', '끝난 보강', done.length, 'green']]
     .map(([k, l, n, c]) => `<a href="#" data-go="makeups" data-tab="${k}" class="${tab === k ? 'on' : ''}">${l}<b class="${c}">${n}</b></a>`).join('')}</nav>
   ${tab === 'wait' && wait.length ? '<p class="muted small mkA-tip">날짜 단추를 누르면 보강이 잡히고, 바로 보강했으면 <b>＋1 했어요</b>를 누르세요.</p>' : ''}
   ${list || `<p class="muted mkA-empty">${empty}</p>`}
@@ -981,9 +996,9 @@ document.addEventListener('click', e => {
     case 'unpay': ask('납부 표시를 취소할까요?', () => call('tuitionAction', +ds.id, 'unpay', {})); break;
     case 'bill-del': ask('이 청구를 삭제할까요?', () => call('tuitionAction', +ds.id, 'delete', {})); break;
     case 'gen-monthly': call('generateMonthly', ds.month); break;
-    case 'mk-done': call('makeupAction', +ds.id, 'done', { done_date: ds.date }); break;
-    case 'mk-reopen': call('makeupAction', +ds.id, 'reopen', {}); break;
-    case 'mk-plan': call('makeupAction', +ds.id, 'plan', { plan_date: ds.date, plan_time: ds.time || '' }); break;
+    case 'mk-done': call('makeupAction', +ds.id, 'done', { done_date: ds.date }).then(mkUndo(+ds.id)); break;
+    case 'mk-reopen': call('makeupAction', +ds.id, 'reopen', {}).then(mkUndo(+ds.id)); break;
+    case 'mk-plan': call('makeupAction', +ds.id, 'plan', { plan_date: ds.date, plan_time: ds.time || '' }).then(mkUndo(+ds.id)); break;
     case 'mk-add': { const el = document.getElementById('mk-add'); if (el) { el.open = true; el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } break; }
     case 'del': ask('삭제할까요?', () => call('deleteRow', ds.kind, +ds.id)); break;
     case 'class-del': ask('이 반을 숨길까요? 반 학생들은 ‘반 없음’이 됩니다.', () => call('deleteClass', +ds.id)); break;
@@ -1017,7 +1032,7 @@ document.addEventListener('click', e => {
 
 document.addEventListener('change', e => {
   const mp = e.target.closest('[data-mkplan]');
-  if (mp && mp.value) { call('makeupAction', +mp.dataset.mkplan, 'plan', { plan_date: mp.value, plan_time: '' }); return; }
+  if (mp && mp.value) { const u = mkUndo(+mp.dataset.mkplan); call('makeupAction', +mp.dataset.mkplan, 'plan', { plan_date: mp.value, plan_time: '' }).then(u); return; }
   const el = e.target.closest('[data-nav]');
   if (!el) return;
   const nav = el.dataset.nav, v = el.value;
@@ -1044,9 +1059,9 @@ document.addEventListener('submit', e => {
         lesson: { progress: v.progress || '', homework: v.homework || '', memo: v.memo || '' } });
       break;
     }
-    case 'mk-plan': call('makeupAction', id, 'plan', v); break;
-    case 'mk-done': call('makeupAction', id, 'done', v); break;
-    case 'mk-cancel': call('makeupAction', id, 'cancel', v); break;
+    case 'mk-plan': { const u = mkUndo(id); call('makeupAction', id, 'plan', v).then(u); break; }
+    case 'mk-done': { const u = mkUndo(id); call('makeupAction', id, 'done', v).then(u); break; }
+    case 'mk-cancel': { const u = mkUndo(id); call('makeupAction', id, 'cancel', v).then(u); break; }
     case 'mk-reason': call('makeupAction', id, 'reason', v); break;
     case 'mk-new': call('makeupNew', v); break;
     case 'stu-search': go('students', { q: v.q, status: v.status, grade: S.p.grade || '' }, true); break;

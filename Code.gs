@@ -423,6 +423,37 @@ function makeupNew(p) {
   });
 }
 
+function mkDone_(db, mk, day, memo) {
+  let cid = mk.class_id || (db.all('students').find(s => s.id === mk.student_id) || {}).class_id || 0;
+  // 같은 날 그 반 출결이 이미 있으면(정규 수업 뒤 이어서 보강 등) 반 밖(0) 보강으로 따로 남긴다
+  if (db.all('attendance').some(a => a.student_id === mk.student_id && a.class_id === cid && a.date === day)) cid = 0;
+  mk.status = '완료'; mk.done_date = day; mk.done_class_id = cid;
+  if (memo !== undefined) mk.memo = str_(memo, 200);
+  // 보강도 수업 횟수(회차)에 들어가므로 출결에 '보강'으로 남긴다
+  if (!db.all('attendance').some(a => a.student_id === mk.student_id && a.class_id === cid && a.date === day)) {
+    db.insert('attendance', { date: day, student_id: mk.student_id, class_id: cid, status: '보강', hw: '', memo: '' });
+    ensureBills_(db, mk.student_id);
+  }
+}
+function mkUndone_(db, mk) {   // 완료였으면 그날 남긴 '보강' 출결을 지운다
+  if (mk.status === '완료') {
+    db.set('attendance', db.all('attendance').filter(a => !(a.student_id === mk.student_id && a.class_id === mk.done_class_id &&
+      a.date === mk.done_date && a.status === '보강')));
+    trimBills_(db, mk.student_id);
+  }
+  mk.done_date = ''; mk.done_class_id = 0;
+}
+// 되돌려서 회차가 줄었으면, 그 때문에 새로 생긴 '안 낸' 회차 청구를 지운다 (낸 청구는 그대로)
+function trimBills_(db, sid) {
+  const st = db.all('students').find(s => s.id === sid);
+  if (!st || st.billing !== '회차제') return;
+  const size = Math.max(1, st.cycle_size || 8), off = Math.max(0, st.cycle_offset || 0);
+  const n = db.all('attendance').filter(a => a.student_id === sid && COUNTED.indexOf(a.status) >= 0).length;
+  if (!n) return;
+  const need = Math.floor((off + n - 1) / size) + 1;
+  const bills = db.all('tuition'), keep = bills.filter(b => !(b.student_id === sid && b.cycle > need && b.cycle > 0 && !b.paid_date));
+  if (keep.length !== bills.length) db.set('tuition', keep);
+}
 function makeupAction(id, action, p) {
   p = p || {};
   return run_('보강 ' + action, db => {
@@ -434,28 +465,16 @@ function makeupAction(id, action, p) {
       if (mk.status !== '완료') mk.status = '예정';
       return { msg: '보강 날짜를 저장했어요' };
     }
-    if (action === 'done') {
-      const day = date_(p.done_date, today_());
-      let cid = mk.class_id || (db.all('students').find(s => s.id === mk.student_id) || {}).class_id || 0;
-      // 같은 날 그 반 출결이 이미 있으면(정규 수업 뒤 이어서 보강 등) 반 밖(0) 보강으로 따로 남긴다
-      if (db.all('attendance').some(a => a.student_id === mk.student_id && a.class_id === cid && a.date === day)) cid = 0;
-      mk.status = '완료'; mk.done_date = day; mk.done_class_id = cid;
-      if (p.memo !== undefined) mk.memo = str_(p.memo, 200);
-      // 보강도 수업 횟수(회차)에 들어가므로 출결에 '보강'으로 남긴다
-      if (!db.all('attendance').some(a => a.student_id === mk.student_id && a.class_id === cid && a.date === day)) {
-        db.insert('attendance', { date: day, student_id: mk.student_id, class_id: cid, status: '보강', hw: '', memo: '' });
-        ensureBills_(db, mk.student_id);
-      }
-      return { msg: '보강 완료로 표시했어요' };
-    }
+    if (action === 'done') { mkDone_(db, mk, date_(p.done_date, today_()), p.memo); return { msg: '보강 완료로 표시했어요' }; }
     if (action === 'cancel') { mk.status = '취소'; mk.memo = str_(p.memo, 200) || mk.memo; return { msg: '보강 안 함으로 표시했어요' }; }
-    if (action === 'reopen') {
-      if (mk.status === '완료') {
-        db.set('attendance', db.all('attendance').filter(a => !(a.student_id === mk.student_id && a.class_id === mk.done_class_id &&
-          a.date === mk.done_date && a.status === '보강')));
-      }
-      mk.status = mk.plan_date ? '예정' : '대기'; mk.done_date = ''; mk.done_class_id = 0;
-      return { msg: '다시 해야 할 보강으로 돌렸어요' };
+    if (action === 'reopen') { mkUndone_(db, mk); mk.status = mk.plan_date ? '예정' : '대기'; return { msg: '다시 해야 할 보강으로 돌렸어요' }; }
+    if (action === 'restore') {   // 되돌리기: 누르기 전 상태로
+      const was = choice_(p.status, MK_STATUS);
+      mkUndone_(db, mk);
+      mk.plan_date = p.plan_date ? date_(p.plan_date) : ''; mk.plan_time = time_(p.plan_time); mk.memo = str_(p.memo, 200);
+      mk.status = was === '완료' ? '예정' : was;
+      if (was === '완료') mkDone_(db, mk, date_(p.done_date, today_()));
+      return { msg: '되돌렸어요' };
     }
     if (action === 'reason') { mk.reason = str_(p.reason, 200); mk.memo = str_(p.memo, 200); return {}; }
     if (action === 'delete') { db.set('makeups', db.all('makeups').filter(m => m !== mk)); return { msg: '삭제했어요' }; }
