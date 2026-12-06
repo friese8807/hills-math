@@ -118,7 +118,7 @@ function toast(msg, err) {
 }
 
 // ================= 화면 전환 =================
-const UI_VER = '12-06f';
+const UI_VER = '12-06g';
 const MAIN = document.getElementById('main');
 // index.html 이 예전 것이어도 동작하도록, 앱 상자(#app)가 없으면 여기서 만든다
 let APP = document.getElementById('app');
@@ -312,7 +312,9 @@ function bookGroups(list, sort) {
   const order = sort === 'grade' ? (a, b) => a.localeCompare(b) : sort === 'sex' ? (a, b) => ['남학생', '여학생', '성별 미정'].indexOf(a) - ['남학생', '여학생', '성별 미정'].indexOf(b)
     : (a, b) => { const ca = D.classes.find(c => c.name === a), cb = D.classes.find(c => c.name === b); return ((ca || {}).id || 999) - ((cb || {}).id || 999); };
   const m = new Map(); list.forEach(s => { const k = key(s); (m.get(k) || m.set(k, []).get(k)).push(s); });
-  return [...m.keys()].sort(order).map(k => [k, m.get(k).sort(sort === 'cls' ? (a, b) => a.id - b.id : byName)]);
+  // 반별·남녀 묶음 안에서는 학년순(같은 학년은 가나다), 학년 묶음 안에서는 가나다
+  const byGrade = (a, b) => (+gradeNum(a) || 9) - (+gradeNum(b) || 9) || byName(a, b);
+  return [...m.keys()].sort(order).map(k => [k, m.get(k).sort(sort === 'grade' ? byName : byGrade)]);
 }
 VIEWS.book = p => {
   const cid = p.cid ? +p.cid : 0, sort = p.kind || 'grade', mode = p.tab || 'date', month = p.month || thisMonth();
