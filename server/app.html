@@ -161,7 +161,7 @@ function toast(msg, err) {
 }
 
 // ================= 화면 전환 =================
-const UI_VER = '12-06h';
+const UI_VER = '12-06i';
 const MAIN = document.getElementById('main');
 // index.html 이 예전 것이어도 동작하도록, 앱 상자(#app)가 없으면 여기서 만든다
 let APP = document.getElementById('app');
@@ -249,6 +249,8 @@ VIEWS.home = () => {
     <div class="hk-ax">${ax.join('')}</div><div class="hk-line">${ticks.join('')}</div><div class="hk-chips">${out.join('')}</div></div>
   ${wait.length ? `<a class="hk-alert" href="#" data-go="makeups">${sv('warn')}<span>보강 날짜 미정: ${wait.map(x => h(stu(x.student_id).name)).join(', ')}</span><i>›</i></a>` : ''}
   ${(() => { const ms = missedDays(); return ms.length ? `<a class="hk-alert r" href="#" data-go="check" data-date="${ms[0]}">${sv('warn')}<span>출석 체크 안 한 날 ${ms.length}일: ${ms.map(mdw).join(', ')}</span><i>›</i></a>` : ''; })()}
+  ${(() => { const d = +t.slice(8); if (d > 10 && d < 25) return ''; const rm = rpMonth(), all = active().length, n = active().filter(s => getSent(rm).includes(s.id)).length;
+    return n < all ? `<a class="hk-alert" href="#" data-go="reports">${sv('pen')}<span>${+rm.slice(5)}월 안내문 보내기 ${n}/${all}명</span><i>›</i></a>` : ''; })()}
   ${unpaid.length ? `<a class="hk-alert r" href="#" data-go="tuition">${sv('warn')}<span>미납 ${unpaid.length}건 ${won(unpaid.reduce((a, x) => a + x.amount, 0))}</span><i>›</i></a>` : ''}
   <div class="hk-card"><div class="hk-h">${sv('book')}오늘 수업</div>
     ${cls.map(x => `<a class="hk-cls" href="#" data-go="check" data-date="${t}"><b>${h(x.c.start)}</b><b>${h(x.c.name)}</b><span>출결 ${x.n}/${x.mem.length}</span>
@@ -529,7 +531,7 @@ VIEWS.students = p => {
   const chip = (g, label, n) => `<a href="#" data-go="students" data-grade="${g}" data-q="${h(q)}" data-status="${h(st)}" class="gf ${g && g !== '?' ? 'g' + g : ''}${gsel === g ? ' on' : ''}">${label} <b>${n}</b></a>`;
   const gfilter = `<div class="gfs">${chip('', '전체', base.length)}${grades.map(g => chip(g, g === '?' ? '학년 미정' : g + '학년', base.filter(s => gk(s) === g).length)).join('')}</div>`;
   const noSx = list.filter(s => !s.gender).length;
-  return `<div class="head"><h1>학생</h1><a class="btn" href="#" data-go="feeSheet">한 번에 입력</a>
+  return `<div class="head"><h1>학생</h1><a class="btn" href="#" data-go="reports">📨 월말 안내문</a><a class="btn" href="#" data-go="feeSheet">한 번에 입력</a>
     <a class="btn primary" href="#" data-go="studentEdit">+ 학생 등록</a></div>
   <form class="filters" data-form="stu-search"><input name="q" value="${h(q)}" placeholder="이름·학교·학부모·특이사항 검색" maxlength="50">
     <select name="status">${options([['재원', '재원'], ['휴원', '휴원'], ['퇴원', '퇴원'], ['all', '전체']], st)}</select><button class="btn">검색</button></form>
@@ -569,6 +571,7 @@ VIEWS.student = p => {
     <p class="actions"><a class="btn" href="#" data-go="message" data-id="${s.id}" data-kind="report">📝 월간 학습안내문</a>
       <a class="btn" href="#" data-go="message" data-id="${s.id}" data-kind="tuition">💳 수강료 안내문</a></p></section>
   <section class="card"><h2>최근 90일 출결·숙제</h2>
+    ${stuStats(s)}
     <p>${Object.keys(stat).map(k => `<span class="badge">${h(k)} ${stat[k]}</span>`).join(' ') || '<span class="muted">기록 없음</span>'}</p>
     ${att.length ? `<div class="table-wrap"><table><tr><th>날짜</th><th>반</th><th>출결</th><th>숙제</th><th>진도</th></tr>
       ${att.slice(0, 30).map(a => { const l = D.lessons.find(x => x.class_id === a.class_id && x.date === a.date) || {};
@@ -638,21 +641,57 @@ VIEWS.feeSheet = () => `<div class="head"><h1>성별 · 수강료 · 특이사�
   </section><button class="primary sticky">저장</button></form>`;
 
 // ---------- 학부모 안내문 ----------
+// ---------- 월말 안내문 한 번에 (2026-12 C안: 학생마다 한마디 적고 💬) ----------
+function reportText(s, m, note) {
+  const set = D.settings, att = D.attendance.filter(a => a.student_id === s.id && a.date.startsWith(m));
+  const c = k => att.filter(a => a.status === k).length, hw = k => att.filter(a => a.hw === k).length;
+  const prog = att.map(a => D.lessons.find(l => l.class_id === a.class_id && l.date === a.date)).filter(l => l && l.progress)
+    .sort((a, b) => a.date < b.date ? -1 : 1).map(l => `- ${md(l.date)} ${l.progress}`);
+  const sc = D.scores.filter(x => x.student_id === s.id && x.date.startsWith(m)).map(x => `- ${x.title || x.kind}: ${x.score}`);
+  return [`[${set.academy}] 안녕하세요, ${s.name} 학부모님.`, `${+m.slice(5)}월 학습 내용을 안내드립니다.`, '',
+    `■ 출결: 출석 ${c('출석') + c('지각') + c('조퇴')}회` + (c('보강') ? `, 보강 ${c('보강')}회` : '') + (c('결석') ? `, 결석 ${c('결석')}회` : ''),
+    att.some(a => a.hw) ? `■ 숙제: 완료 ${hw('완료')} / 일부 ${hw('일부')} / 안함 ${hw('안함')}` : '',
+    prog.length ? '■ 진도\n' + prog.join('\n') : '', sc.length ? '■ 평가\n' + sc.join('\n') : '', '■ 선생님 한마디: ' + (note || ''), '', set.closing]
+    .filter((x, i, arr) => x !== '' || (arr[i - 1] !== '' && i > 0)).join('\n').trim();
+}
+const sentKey = m => 'hills.sent.' + m;
+const getSent = m => { try { return JSON.parse(localStorage.getItem(sentKey(m)) || '[]'); } catch (e) { return []; } };
+const smsTo = (s, body) => { const ph = digits(s.parent_phone); return ph ? 'sms:' + ph + '&body=' + encodeURIComponent(body) : ''; };
+const rpNotes = m => { try { return JSON.parse(localStorage.getItem('hills.rpnote.' + m) || '{}'); } catch (e) { return {}; } };
+const rpMonth = () => +D.today.slice(8) <= 10 ? monthShift(thisMonth(), -1) : thisMonth();   // 10일까지는 지난달 안내문
+VIEWS.reports = p => {
+  const m = p.month || rpMonth(), list = sortStudents(active()), sent = getSent(m), notes = rpNotes(m);
+  const done = list.filter(s => sent.includes(s.id)).length;
+  const att = s => { const a = D.attendance.filter(x => x.student_id === s.id && x.date.startsWith(m)); return { n: a.filter(x => COUNTED.has(x.status)).length, ab: a.filter(x => x.status === '결석').length, hw: a.filter(x => x.hw === '완료').length }; };
+  return `<div class="head"><a class="btn small" href="#" data-go="reports" data-month="${monthShift(m, -1)}" aria-label="전 달">‹</a>
+      <h1>📨 ${+m.slice(5)}월 안내문 보내기</h1><a class="btn small" href="#" data-go="reports" data-month="${monthShift(m, 1)}" aria-label="다음 달">›</a></div>
+    <div class="rp-prog"><span><b>${done}</b> / ${list.length}명 보냄</span><i><u style="width:${list.length ? done / list.length * 100 : 0}%"></u></i></div>
+    <p class="muted small">한마디를 적고 💬를 누르면 출결·숙제·진도와 그 말이 들어간 안내문으로 문자 앱이 열려요. 번호가 없는 학생은 복사돼요.</p>
+    ${list.map(s => { const a = att(s), ok = sent.includes(s.id);
+      return `<div class="rpC${ok ? ' ok' : ''}" data-rp="${s.id}"><div class="rpC-top">${gt(s)}<a href="#" data-go="message" data-id="${s.id}" data-kind="report" data-month="${m}"><b>${h(s.name)}</b></a>
+          <small class="muted">출석 ${a.n} · 숙제 ✔${a.hw}${a.ab ? ' · 결석 ' + a.ab : ''}</small>${ok ? '<span class="badge green">✓ 보냄</span>' : ''}</div>
+        <div class="rpC-in"><input data-rpnote="${s.id}" data-month="${m}" value="${h(notes[s.id] || '')}" placeholder="선생님 한마디 (예: 분수 계산이 빨라졌어요)" maxlength="200">
+          <button type="button" class="btn ${ok ? '' : 'primary'}" data-act="rp-send" data-id="${s.id}" data-month="${m}" aria-label="${h(s.name)} 안내문 보내기">💬</button></div></div>`; }).join('')}`;
+};
+// 학생 화면: 최근 90일 출석률·숙제율 동그라미 + 최근 12회 출결 점 (2026-12 C안)
+function stuStats(s) {
+  const since = addDays(D.today, -90), att = D.attendance.filter(a => a.student_id === s.id && a.date >= since);
+  const pct = (a, b) => b ? Math.round(a / b * 100) : null;
+  const rate = list => ({ att: pct(list.filter(a => COUNTED.has(a.status)).length, list.length), hw: pct(list.filter(a => a.hw === '완료').length + list.filter(a => a.hw === '일부').length * .5, list.filter(a => a.hw).length), n: list.length });
+  const all = rate(att);
+  if (!att.length) return '';
+  const col = v => v === null ? 'var(--line)' : v >= 90 ? 'var(--green)' : v >= 70 ? 'var(--orange)' : 'var(--red)';
+  const ring = (v, t) => `<div class="stC-r"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.9" fill="none" stroke="var(--soft)" stroke-width="3.6"/><circle cx="18" cy="18" r="15.9" fill="none" stroke="${col(v)}" stroke-width="3.6" stroke-linecap="round" stroke-dasharray="${v || 0} 100" transform="rotate(-90 18 18)"/></svg><b>${v === null ? '-' : v + '%'}</b><span>${t}</span></div>`;
+  const last = att.slice().sort((a, b) => a.date < b.date ? -1 : 1).slice(-12);
+  return `<div class="stC"><div class="stC-rs">${ring(all.att, '출석률')}${ring(all.hw, '숙제 완료율')}</div>
+    <div class="stC-dots"><small class="muted">최근 ${last.length}회</small>${last.map(a => `<i class="${a.status === '결석' ? 'abs' : a.status === '지각' || a.status === '조퇴' ? 'late' : 'ok'}" title="${md(a.date)} ${a.status}"></i>`).join('')}</div></div>`;
+}
+
 VIEWS.message = p => {
   const s = stu(p.id), m = p.month || thisMonth(), kind = p.kind || 'report', set = D.settings;
   let text = '';
   if (kind === 'report') {
-    const att = D.attendance.filter(a => a.student_id === s.id && a.date.startsWith(m));
-    const c = k => att.filter(a => a.status === k).length;
-    const hw = k => att.filter(a => a.hw === k).length;
-    const prog = att.map(a => D.lessons.find(l => l.class_id === a.class_id && l.date === a.date)).filter(l => l && l.progress)
-      .sort((a, b) => a.date < b.date ? -1 : 1).map(l => `- ${md(l.date)} ${l.progress}`);
-    const sc = D.scores.filter(x => x.student_id === s.id && x.date.startsWith(m)).map(x => `- ${x.title || x.kind}: ${x.score}`);
-    text = [`[${set.academy}] 안녕하세요, ${s.name} 학부모님.`, `${+m.slice(5)}월 학습 내용을 안내드립니다.`, '',
-      `■ 출결: 출석 ${c('출석') + c('지각') + c('조퇴')}회` + (c('보강') ? `, 보강 ${c('보강')}회` : '') + (c('결석') ? `, 결석 ${c('결석')}회` : ''),
-      att.some(a => a.hw) ? `■ 숙제: 완료 ${hw('완료')} / 일부 ${hw('일부')} / 안함 ${hw('안함')}` : '',
-      prog.length ? '■ 진도\n' + prog.join('\n') : '', sc.length ? '■ 평가\n' + sc.join('\n') : '', '■ 선생님 한마디: ', '', set.closing]
-      .filter((x, i, arr) => x !== '' || (arr[i - 1] !== '' && i > 0)).join('\n');
+    text = reportText(s, m);
   } else if (kind === 'tuition') {
     const un = D.tuition.filter(b => b.student_id === s.id && !b.paid_date);
     text = [`[${set.academy}] 안녕하세요, ${s.name} 학부모님.`, '',
@@ -883,6 +922,17 @@ document.addEventListener('click', e => {
         try { document.execCommand('copy'); } catch (e2) { /* 무시 */ } x.remove(); fin(); });
       break;
     }
+    case 'rp-send': {   // 월말 안내문: 한마디를 넣어 문자 앱을 열고(번호 없으면 복사) 보냄 표시
+      const s = stu(ds.id), m = ds.month, inp = MAIN.querySelector(`[data-rpnote="${ds.id}"]`);
+      const body = reportText(s, m, inp ? inp.value.trim() : ''), sms = smsTo(s, body), sent = getSent(m);
+      if (!sent.includes(s.id)) { sent.push(s.id); try { localStorage.setItem(sentKey(m), JSON.stringify(sent)); } catch (e2) { /* 표시만 못 함 */ } }
+      const y = MAIN.scrollTop; render(); MAIN.scrollTop = y;
+      if (sms) { location.href = sms; break; }
+      (navigator.clipboard ? navigator.clipboard.writeText(body) : Promise.reject()).catch(() => {
+        const x = document.createElement('textarea'); x.value = body; document.body.appendChild(x); x.select();
+        try { document.execCommand('copy'); } catch (e3) { /* 무시 */ } x.remove(); }).finally(() => toast('학부모 번호가 없어 안내문을 복사했어요'));
+      break;
+    }
     case 'unpay': ask('납부 표시를 취소할까요?', () => call('tuitionAction', +ds.id, 'unpay', {})); break;
     case 'bill-del': ask('이 청구를 삭제할까요?', () => call('tuitionAction', +ds.id, 'delete', {})); break;
     case 'gen-monthly': call('generateMonthly', ds.month); break;
@@ -972,8 +1022,11 @@ document.addEventListener('submit', e => {
 
 // ================= 좌우로 밀어서 메뉴 이동 (휴대폰) =================
 // 아래 메뉴 순서(홈→출석→보강→학생→수강료)대로, 손가락을 따라 화면이 움직이다 놓으면 넘어간다.
-MAIN.addEventListener('input', e => { if (!e.target.closest('[data-form=stu-search]')) formDirty = true; });  // 검색칸은 저장할 입력이 아니다
-MAIN.addEventListener('change', e => { if (!e.target.closest('[data-nav], [data-form=stu-search]')) formDirty = true; });
+MAIN.addEventListener('input', e => {
+  const rn = e.target.closest('[data-rpnote]');
+  if (rn) { const k = 'hills.rpnote.' + rn.dataset.month; try { const o = JSON.parse(localStorage.getItem(k) || '{}'); o[rn.dataset.rpnote] = rn.value; localStorage.setItem(k, JSON.stringify(o)); } catch (e2) { /* 무시 */ } return; }   // 한마디는 휴대폰에 바로 저장
+  if (!e.target.closest('[data-form=stu-search]')) formDirty = true; });  // 검색칸은 저장할 입력이 아니다
+MAIN.addEventListener('change', e => { if (!e.target.closest('[data-nav], [data-form=stu-search], [data-rpnote]')) formDirty = true; });
 (() => {
   let x0 = 0, y0 = 0, t0 = 0, dx = 0, lock = '', on = false;
   const scrollsX = el => {
