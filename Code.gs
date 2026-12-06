@@ -1,4 +1,3 @@
-// 백업 권한 편집기 복원
 /**
  * 힐스초등수학 — Google Apps Script + 구글 시트 버전 (서버)
  * 데이터는 이 스크립트가 붙어 있는 구글 시트의 탭들에 저장됩니다.
@@ -11,7 +10,8 @@ const SCHEMA = {
     ['status', '상태'], ['phone', '학생연락처'], ['parent_name', '학부모'], ['parent_relation', '관계'],
     ['parent_phone', '학부모연락처'], ['billing', '수강료방식'], ['cycle_size', '회차묶음'], ['cycle_offset', '이전회차'],
     ['fee', '수강료'], ['start_date', '등록일'], ['memo', '특이사항'], ['gender', '성별']]],
-  classes: ['반', [['id', 'ID'], ['name', '반이름'], ['days', '요일'], ['start', '시작'], ['end', '끝'], ['active', '사용']]],
+  classes: ['반', [['id', 'ID'], ['name', '반이름'], ['days', '요일'], ['start', '시작'], ['end', '끝'], ['active', '사용'],
+    ['grades', '대상학년']]],
   attendance: ['출결', [['id', 'ID'], ['date', '날짜'], ['student_id', '학생ID'], ['class_id', '반ID'], ['status', '출결'],
     ['hw', '숙제'], ['memo', '메모']]],
   lessons: ['수업', [['date', '날짜'], ['class_id', '반ID'], ['progress', '진도'], ['homework', '다음숙제'], ['memo', '수업메모']]],
@@ -376,11 +376,16 @@ function setFee_(db, st, fee) {
 }
 
 // ---------------- 출석체크 ----------------
+// 반 학생: 그 반 학생 + (대상학년이 있으면) 그 학년 재원생. 예) 6학년 금요일반 = 월수·화목반의 6학년 모두
+function gradeNo_(g) { const m = String(g || '').match(/\d/); return m ? m[0] : ''; }
+function inClass_(s, c) {
+  return s.class_id === c.id || (!!c.grades && String(c.grades).split(',').indexOf(gradeNo_(s.grade)) >= 0);
+}
 function saveCheck(p) {
   return run_('출석체크 저장', db => {
     const day = date_(p.date);
-    const cid = db.get('classes', p.class_id).id;
-    const members = new Set(db.all('students').filter(s => s.class_id === cid && s.status === '재원').map(s => s.id));
+    const cls = db.get('classes', p.class_id), cid = cls.id;
+    const members = new Set(db.all('students').filter(s => inClass_(s, cls) && s.status === '재원').map(s => s.id));
     db.all('attendance').forEach(a => { if (a.class_id === cid && a.date === day) members.add(a.student_id); });
     (p.rows || []).forEach(r => {
       const sid = Number(r.sid);
@@ -606,7 +611,9 @@ function saveClass(p) {
     const name = str_(p.name, 30);
     if (!name) throw new Error('반 이름을 입력하세요.');
     const days = (p.days || []).filter(d => '월화수목금토일'.indexOf(d) >= 0 && d.length === 1);
-    const v = { name, days: '월화수목금토일'.split('').filter(d => days.indexOf(d) >= 0).join(','), start: time_(p.start), end: time_(p.end), active: 1 };
+    const gr = [].concat(p.grades || []).map(String).filter(g => /^[1-6]$/.test(g));
+    const v = { name, days: '월화수목금토일'.split('').filter(d => days.indexOf(d) >= 0).join(','), start: time_(p.start), end: time_(p.end), active: 1,
+      grades: '123456'.split('').filter(g => gr.indexOf(g) >= 0).join(',') };
     if (p.id) { Object.assign(db.get('classes', p.id), v); db.touch('classes'); } else db.insert('classes', v);
     return { msg: '반을 저장했어요' };
   });
