@@ -657,13 +657,18 @@ function setupBackup() {
   Logger.log('매주 일요일 새벽 3시에 자동 백업하도록 맞췄어요. 첫 백업도 지금 만들었어요 (드라이브 > %s).', BACKUP_DIR);
 }
 function weeklyBackup() {
+  // 권한을 좁게: 드라이브는 이 앱이 만든 파일(사본·폴더)만 다룬다 (drive.file)
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const it = DriveApp.getFoldersByName(BACKUP_DIR), dir = it.hasNext() ? it.next() : DriveApp.createFolder(BACKUP_DIR);
-  DriveApp.getFileById(ss.getId()).makeCopy(ss.getName() + ' 백업 ' + today_(), dir);
+  const props = PropertiesService.getScriptProperties();
+  let dir = null;
+  try { dir = DriveApp.getFolderById(props.getProperty('BACKUP_DIR_ID')); } catch (e) { /* 처음이거나 지워졌으면 새로 */ }
+  if (!dir || dir.isTrashed()) { dir = DriveApp.createFolder(BACKUP_DIR); props.setProperty('BACKUP_DIR_ID', dir.getId()); }
+  const copy = DriveApp.getFileById(ss.copy(ss.getName() + ' 백업 ' + today_()).getId());
+  copy.moveTo(dir);
   const files = [], fi = dir.getFiles();
   while (fi.hasNext()) files.push(fi.next());
   files.sort((a, b) => b.getDateCreated() - a.getDateCreated()).slice(BACKUP_KEEP).forEach(f => f.setTrashed(true));
-  PropertiesService.getScriptProperties().setProperty('LAST_BACKUP', today_());
+  props.setProperty('LAST_BACKUP', today_());
 }
 
 // 종이 출석부 기준 원생 명단. 처음 setup 때 한 번만 들어가고, 이후에는 앱에서 고치세요.

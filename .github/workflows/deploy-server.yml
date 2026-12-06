@@ -7,7 +7,7 @@ name: 서버 배포
 on:
   push:
     branches: [main]
-    paths: ['**/*.gs', 'server/**', '.github/workflows/deploy-server.yml']
+    paths: ['**/*.gs', 'server/**', 'appsscript.json', '.github/workflows/deploy-server.yml']
   workflow_dispatch:
 concurrency: server-deploy
 permissions:
@@ -76,6 +76,8 @@ jobs:
           cp "$ROOT/$CODE" "$main"
           # 화면 파일(server/*.html: app·style)도 함께 올린다. 저장소에 없는 파일(index.html 등)은 서버 것 그대로
           for f in "$ROOT"/server/*.html; do [ -f "$f" ] && cp "$f" .; done
+          # 권한 설정(appsscript.json)이 저장소에 있으면 그것을 쓴다 (없으면 서버 것 그대로)
+          [ -f "$ROOT/appsscript.json" ] && cp "$ROOT/appsscript.json" .
           P=$($C push -f 2>&1); echo "$P"; echo "$P" | grep -q Pushed || { echo "::error::붙여 넣기 실패: $(echo "$P" | tail -1)"; exit 1; }
           # 커밋 메시지에 [붙여넣기만] 이 있으면 편집기 코드만 바꾸고 웹앱 배포는 하지 않는다
           # (새 구글 권한이 필요한 코드: 주인이 편집기에서 먼저 [허용]한 뒤 [배포] 커밋이나 수동 실행으로 배포 — 그 사이 앱이 멈추지 않게)
