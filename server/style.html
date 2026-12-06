@@ -776,4 +776,18 @@ table.b2 td.sum { font-weight: 800; position: sticky; right: 0; background: var(
 table.b2 tr.gh th { text-align: left; background: var(--soft); font-size: .78rem; padding: .3rem .5rem; position: sticky; left: 0; }
 .b2-seg a { text-decoration: none; } table.b2 th.nm a { color: inherit; text-decoration: none; display: flex; align-items: center; gap: .15rem; } table.b2 tr:first-child th.sum { position: sticky; right: 0; background: var(--card); box-shadow: -2px 0 0 var(--line); }
 .b2-lg .ok, .b2-lg .late, .b2-lg .abs, .b2-lg .mk, .b2-lg .none { background: none; border: 0; width: auto; height: auto; }
+
+/* 홈 A: 오늘 수업 + 챙길 것 */
+.h3-top { display: flex; align-items: flex-end; justify-content: space-between; margin: .2rem .1rem .6rem; } .h3-top small { display: block; color: var(--muted); font-size: .75rem; } .h3-top b { font-size: 1.35rem; } .h3-wx { font-size: .8rem; color: var(--muted); font-weight: 600; }
+.h3-today h2 { font-size: 1rem; margin-bottom: .3rem; }
+.h3-cls { display: grid; grid-template-columns: 3.1rem 1fr 4.5rem 2.6rem; align-items: center; gap: .45rem; padding: .55rem 0; border-bottom: 1px solid var(--line); color: var(--text); text-decoration: none; } .h3-cls:last-of-type { border-bottom: 0; }
+.h3-cls > b { color: var(--primary); } .h3-cls .grow b { display: block; } .h3-cls .grow small { color: var(--muted); font-size: .72rem; } .h3-cls em { font-style: normal; font-weight: 800; text-align: right; font-size: .9rem; }
+.h3-pr { height: .45rem; background: var(--soft); border-radius: 999px; overflow: hidden; } .h3-pr i { display: block; height: 100%; background: #e0a030; } .h3-cls.done .h3-pr i { background: var(--green); } .h3-cls.done em { color: var(--green); }
+.h3-go { display: flex; justify-content: center; width: 100%; min-height: 2.9rem; margin-top: .55rem; font-size: 1rem; }
+.h3-h { font-size: 1rem; margin: .9rem .2rem .4rem; display: flex; align-items: center; gap: .4rem; }
+.h3-todo { padding: 0 .8rem; } .h3-t { display: flex; align-items: center; gap: .6rem; padding: .6rem 0; border-bottom: 1px solid var(--line); color: var(--text); text-decoration: none; } .h3-t:last-child { border: 0; }
+.h3-ti { width: 2.2rem; height: 2.2rem; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex: none; background: var(--soft); } .h3-t.r .h3-ti { background: var(--soft-red); } .h3-t.y .h3-ti { background: var(--soft-yellow); } .h3-t.g .h3-ti { background: var(--soft-green); }
+.h3-t b { display: block; } .h3-t.r b { color: var(--red); } .h3-t small { color: var(--muted); font-size: .75rem; } .h3-t i { font-style: normal; color: var(--muted); font-size: 1.2rem; }
+.h3-mini { display: grid; grid-template-columns: repeat(3, 1fr); gap: .35rem; margin: .4rem 0; } .h3-mini a { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: .5rem .4rem; text-align: center; color: var(--text); text-decoration: none; } .h3-mini small { display: block; font-size: .7rem; color: var(--muted); } .h3-mini b { font-size: .92rem; }
+.h3-top.hk-date { display: flex; justify-content: space-between; align-items: flex-end; gap: .4rem; font-weight: 400; font-size: 1rem; margin: .2rem .1rem .6rem; }
 </style>

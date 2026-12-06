@@ -175,7 +175,7 @@ function mkUndo(id) {
 }
 
 // ================= 화면 전환 =================
-const UI_VER = '12-06t';
+const UI_VER = '12-06u';
 const MAIN = document.getElementById('main');
 // index.html 이 예전 것이어도 동작하도록, 앱 상자(#app)가 없으면 여기서 만든다
 let APP = document.getElementById('app');
@@ -237,43 +237,40 @@ function render() {
 // ================= 화면들 =================
 const VIEWS = {};
 
-// ---------- 홈 (Canva 시안, 2026-11): 날짜 → 큰 숫자 3개 → 오늘 시간 막대 → 챙길 것 → 오늘 수업 → 출석체크 버튼 ----------
+// ---------- 홈 ----------
 const SV = { book: '<path d="M4 5a2 2 0 0 1 2-2h5v17H6a2 2 0 0 0-2 2z"/><path d="M20 5a2 2 0 0 0-2-2h-5v17h5a2 2 0 0 1 2 2z"/>',
   pen: '<path d="M16.5 3.5l4 4L8 20H4v-4z"/><path d="M14 6l4 4"/>', won: '<circle cx="12" cy="12" r="9"/><path d="M7 9l2 7 3-6 3 6 2-7M6.5 12h11"/>',
   cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   warn: '<path d="M12 3.5l9 16H3z"/><path d="M12 10v4M12 17h.01"/>' };
 const sv = k => `<svg viewBox="0 0 24 24">${SV[k]}</svg>`;
 const toM = s => { const [a, b] = String(s || '0:0').split(':').map(Number); return a * 60 + (b || 0); };
+// 2026-12 A안: 날짜 → 오늘 수업(출석체크 하기) → 챙길 것 → 이번 달 요약
 VIEWS.home = () => {
   const t = D.today, m = thisMonth();
   const cls = D.classes.filter(c => c.active && c.days.split(',').includes(wd(t))).sort((a, b) => a.start < b.start ? -1 : 1)
     .map(c => { const mem = active().filter(s => inCls(s, c)); return { c, mem, n: mem.filter(s => checkedOn(s.id, c.id, t)).length }; });
   const kids = cls.reduce((n, x) => n + x.mem.length, 0);
-  const unpaid = D.tuition.filter(b => !b.paid_date && stu(b.student_id).id);
+  const unpaid = D.tuition.filter(b => !b.paid_date && stu(b.student_id).id), due = unpaid.reduce((a, x) => a + x.amount, 0);
   const mkOpen = D.makeups.filter(x => x.status === '대기' || x.status === '예정'), wait = D.makeups.filter(x => x.status === '대기');
-  const planned = D.makeups.filter(x => x.status === '예정' && x.plan_date === t);
-  const h0 = 13, h1 = 21, P = mm => ((mm - h0 * 60) / ((h1 - h0) * 60) * 100).toFixed(2);
-  const ax = [], ticks = []; for (let x = h0; x <= h1; x++) { ax.push(`<span style="left:${P(x * 60)}%">${x}시</span>`); ticks.push(`<i style="left:${P(x * 60)}%"></i>`); }
-  const chips = [...cls.map(x => ({ at: toM(x.c.start), h: `<a href="#" data-go="check" data-date="${t}" class="${x.n >= x.mem.length && x.mem.length ? 'done' : ''}" style="left:${P(toM(x.c.start))}%">${h(x.c.start)}<small>${h(x.c.name)}</small></a>` })),
-    ...planned.map(x => ({ at: toM(x.plan_time), h: `<a href="#" data-go="makeups" class="mk" style="left:${P(toM(x.plan_time))}%">${h(x.plan_time)}<small>보강</small></a>` }))].sort((a, b) => a.at - b.at);
-  // 칩이 겹치지 않게 최소 간격만큼 밀기
-  let last = -99; const out = chips.map(c => { let l = +P(c.at); if (l - last < 15) l = last + 15; last = l; return c.h.replace(/left:[\d.]+%/, 'left:' + Math.min(l, 92) + '%'); });
-  return `<div class="hk-date">${sv('cal').replace('<svg', '<svg style="width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2"')}${+t.slice(5, 7)}월 ${+t.slice(8)}일 (${wd(t)})</div>
-  <div class="hk-big">
-    <a href="#" data-go="check">${sv('book')}<span>오늘 수업</span><b>${cls.length}<small>반</small> · ${kids}<small>명</small></b></a>
-    <a href="#" data-go="makeups">${sv('pen')}<span>보강 남음</span><b>${mkOpen.length}<small>건</small></b></a>
-    <a href="#" data-go="tuition">${sv('won')}<span>미납</span><b>${unpaid.length}<small>건</small></b></a></div>
-  <div class="hk-card"><div class="hk-h">${sv('clock')}오늘 시간</div>
-    <div class="hk-ax">${ax.join('')}</div><div class="hk-line">${ticks.join('')}</div><div class="hk-chips">${out.join('')}</div></div>
-  ${wait.length ? `<a class="hk-alert" href="#" data-go="makeups">${sv('warn')}<span>보강 날짜 미정: ${wait.map(x => h(stu(x.student_id).name)).join(', ')}</span><i>›</i></a>` : ''}
-  ${(() => { const ms = missedDays(); return ms.length ? `<a class="hk-alert r" href="#" data-go="check" data-date="${ms[0]}">${sv('warn')}<span>출석 체크 안 한 날 ${ms.length}일: ${ms.map(mdw).join(', ')}</span><i>›</i></a>` : ''; })()}
-  ${(() => { const d = +t.slice(8); if (d > 10 && d < 25) return ''; const rm = rpMonth(), all = active().length, n = active().filter(s => getSent(rm).includes(s.id)).length;
-    return n < all ? `<a class="hk-alert" href="#" data-go="reports">${sv('pen')}<span>${+rm.slice(5)}월 안내문 보내기 ${n}/${all}명</span><i>›</i></a>` : ''; })()}
-  ${unpaid.length ? `<a class="hk-alert r" href="#" data-go="tuition">${sv('warn')}<span>미납 ${unpaid.length}건 ${won(unpaid.reduce((a, x) => a + x.amount, 0))}</span><i>›</i></a>` : ''}
-  <div class="hk-card"><div class="hk-h">${sv('book')}오늘 수업</div>
-    ${cls.map(x => `<a class="hk-cls" href="#" data-go="check" data-date="${t}"><b>${h(x.c.start)}</b><b>${h(x.c.name)}</b><span>출결 ${x.n}/${x.mem.length}</span>
-      <span class="p"><i style="width:${x.mem.length ? Math.round(x.n / x.mem.length * 100) : 0}%"></i></span><span class="ck ${x.n >= x.mem.length && x.mem.length ? 'on' : ''}">✓</span></a>`).join('') || '<p class="muted">오늘 정규 수업이 없습니다.</p>'}</div>
-  <a class="hk-go" href="#" data-go="check">✏️ 오늘 출석체크</a>`;
+  const planned = D.makeups.filter(x => x.status === '예정' && x.plan_date === t).sort((a, b) => a.plan_time < b.plan_time ? -1 : 1), ms = missedDays();
+  const got = D.tuition.filter(b => b.paid_date && b.paid_date.startsWith(m)).reduce((a, b) => a + b.amount, 0), spent = D.expenses.filter(x => x.date.startsWith(m)).reduce((a, x) => a + x.amount, 0);
+  const rp = (() => { const d = +t.slice(8); if (d > 10 && d < 25) return null; const rm = rpMonth(), all = active().length, n = active().filter(s => getSent(rm).includes(s.id)).length; return n < all ? { rm, n, all } : null; })();
+  const todo = [
+    ms.length && ['r', '✏️', `출석 체크 안 한 날 ${ms.length}일`, ms.map(mdw).join(', '), `data-go="check" data-date="${ms[0]}"`],
+    planned.length && ['g', '🔁', `오늘 보강 ${planned.length}명`, planned.map(x => `${stu(x.student_id).name}${x.plan_time ? ' ' + x.plan_time : ''}`).join(', '), 'data-go="makeups" data-tab="plan"'],
+    wait.length && ['y', '📅', `보강 날짜 정하기 ${wait.length}건`, wait.slice(0, 4).map(x => stu(x.student_id).name).join(', ') + (wait.length > 4 ? ' …' : ''), 'data-go="makeups" data-tab="wait"'],
+    unpaid.length && ['r', '💸', `미납 ${unpaid.length}건`, won(due), 'data-go="tuition"'],
+    rp && ['y', '💬', `${+rp.rm.slice(5)}월 안내문 보내기 ${rp.n}/${rp.all}명`, '학부모님께 월말 안내문', 'data-go="reports"'],
+  ].filter(Boolean);
+  return `<div class="h3-top hk-date"><div><small>${t.slice(0, 4)}년</small><b>${+t.slice(5, 7)}월 ${+t.slice(8)}일 ${wd(t)}요일</b></div><span class="h3-wx">${cls.length ? `오늘 수업 ${cls.length}반 · ${kids}명` : '오늘은 수업 없는 날'}</span></div>
+  <section class="card h3-today"><h2>오늘 수업</h2>
+    ${cls.map(x => `<a class="h3-cls ${x.n >= x.mem.length && x.mem.length ? 'done' : ''}" href="#" data-go="check" data-date="${t}"><b>${h(x.c.start)}</b><span class="grow"><b>${h(x.c.name)}</b><small>${x.mem.length}명</small></span>
+      <span class="h3-pr"><i style="width:${x.mem.length ? Math.round(x.n / x.mem.length * 100) : 0}%"></i></span><em>${x.n >= x.mem.length && x.mem.length ? '✓ ' : ''}${x.n}/${x.mem.length}</em></a>`).join('') || '<p class="muted">오늘 정규 수업이 없어요</p>'}
+    <a class="btn primary h3-go" href="#" data-go="check">✏️ 출석체크 하기</a></section>
+  <h2 class="h3-h">챙길 것 <span class="badge ${todo.length ? 'red' : 'green'}">${todo.length || '없음'}</span></h2>
+  <section class="card h3-todo">${todo.map(([c, i, tt, sub, go]) => `<a class="h3-t ${c}" href="#" ${go}><span class="h3-ti">${i}</span><span class="grow"><b>${tt}</b><small>${h(sub)}</small></span><i>›</i></a>`).join('') || '<p class="muted" style="padding:.7rem 0">오늘 챙길 것이 없어요 👍</p>'}</section>
+  <h2 class="h3-h">${+m.slice(5)}월</h2>
+  <div class="h3-mini"><a href="#" data-go="tuition"><small>받은 수강료</small><b>${won(got)}</b></a><a href="#" data-go="money"><small>지출</small><b>${won(spent)}</b></a><a href="#" data-go="makeups"><small>남은 보강</small><b>${mkOpen.length}건</b></a></div>`;
 };
 
 // ---------- 출석 달력: 한 주 띠 + 한 달 펼치기 (2026-12 B안) ----------
