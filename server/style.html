@@ -707,4 +707,11 @@ details.xm-it[open] > summary { color: var(--primary); } .xm-edit { padding: 0 0
 .xm-fe { display: grid; grid-template-columns: 6.5rem 1fr 5.5rem; gap: .3rem; margin-bottom: .3rem; } .xm-fe > * { min-width: 0; }
 .xm-fix details summary { margin-top: .4rem; color: var(--muted); font-size: .85rem; }
 table.num tr.sum th { border-top: 2px solid var(--line); }
+
+/* 학년 고르기: 한 줄, 학년(위)·인원(아래 작게) */
+.gfs { flex-wrap: nowrap !important; gap: .3rem; }
+.gf { flex: 1 1 0 !important; min-width: 0; border-radius: 12px !important; display: flex !important; flex-direction: column; align-items: center; line-height: 1.15; padding: .35rem .1rem !important; text-decoration: none; }
+.gf span { font-weight: 800; font-size: .86rem; white-space: nowrap; }
+.gf small { font-size: .68rem; font-weight: 600; color: var(--muted); margin-top: .1rem; }
+.gf.on small { color: #e3efe8; }
 </style>

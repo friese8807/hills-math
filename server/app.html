@@ -175,7 +175,7 @@ function mkUndo(id) {
 }
 
 // ================= 화면 전환 =================
-const UI_VER = '12-06m';
+const UI_VER = '12-06n';
 const MAIN = document.getElementById('main');
 // index.html 이 예전 것이어도 동작하도록, 앱 상자(#app)가 없으면 여기서 만든다
 let APP = document.getElementById('app');
@@ -599,8 +599,8 @@ VIEWS.students = p => {
   const gk = s => gradeNum(s) || '?', gsel = p.grade || '';
   const grades = [...new Set(base.map(gk))].sort();
   const list = gsel ? base.filter(s => gk(s) === gsel) : base;
-  const chip = (g, label, n) => `<a href="#" data-go="students" data-grade="${g}" data-q="${h(q)}" data-status="${h(st)}" class="gf ${g && g !== '?' ? 'g' + g : ''}${gsel === g ? ' on' : ''}">${label} <b>${n}</b></a>`;
-  const gfilter = `<div class="gfs">${chip('', '전체', base.length)}${grades.map(g => chip(g, g === '?' ? '학년 미정' : g + '학년', base.filter(s => gk(s) === g).length)).join('')}</div>`;
+  const chip = (g, label, n) => `<a href="#" data-go="students" data-grade="${g}" data-q="${h(q)}" data-status="${h(st)}" class="gf ${g && g !== '?' ? 'g' + g : ''}${gsel === g ? ' on' : ''}"><span>${label}</span><small>${n}명</small></a>`;
+  const gfilter = `<div class="gfs">${chip('', '전체', base.length)}${grades.map(g => chip(g, g === '?' ? '미정' : g + '학년', base.filter(s => gk(s) === g).length)).join('')}</div>`;
   const noSx = list.filter(s => !s.gender).length;
   return `<div class="head"><h1>학생</h1><a class="btn" href="#" data-go="reports">📨 월말 안내문</a><a class="btn" href="#" data-go="feeSheet">한 번에 입력</a>
     <a class="btn primary" href="#" data-go="studentEdit">+ 학생 등록</a></div>
