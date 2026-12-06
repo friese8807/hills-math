@@ -610,4 +610,18 @@ table.bkd td.sum { font-weight: 800; }
   .sx.m { background: #26303d; color: #a9bbd3; } .sx.f { background: #3a2c30; color: #d9b3bc; }
   .stu.m { border-left-color: #56677f; } .stu.f { border-left-color: #7d5c64; }
 }
+/* 출석 입력 (B안) */
+.check-card .seg label { flex: 1 1 0; min-width: 0; }
+.check-card .seg span { display: flex; justify-content: center; align-items: center; width: 100%; white-space: nowrap; }
+/* B: 출석 한 번 + 나머지 접기 */
+.ckB { padding: .55rem 0; border-bottom: 1px solid var(--line); }
+.ckB-main { display: flex; align-items: center; gap: .5rem; }
+.ckB-nm { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; } .ckB-nm a b { font-size: 1.05rem; color: var(--text); }
+.ckB-n1 { display: flex; align-items: center; } .ckB-bd { display: flex; gap: .2rem; margin-top: .15rem; } .ckB-bd .badge { font-size: .7rem; }
+.ckB .seg { margin: 0; gap: .25rem; flex-wrap: nowrap; }
+.ckB-hw span { width: 2.3rem !important; min-height: 2.3rem; padding: 0; border-radius: 50% !important; font-size: .95rem; }
+.ckB-ok span { width: 4.6rem !important; min-height: 2.9rem; font-size: 1rem; font-weight: 800; border-radius: 14px !important; }
+.ckB-more { margin-top: .3rem; } .ckB-more > summary { list-style: none; font-size: .78rem; color: var(--muted); cursor: pointer; padding: .1rem 0; }
+.ckB-more > summary::-webkit-details-marker { display: none; } .ckB-more > summary::before { content: '▸ '; } .ckB-more[open] > summary::before { content: '▾ '; }
+.ckB-more .seg { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: .3rem; } .ckB-more .seg span { min-height: 2.3rem; font-size: .88rem; }
 </style>

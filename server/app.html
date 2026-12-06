@@ -109,7 +109,7 @@ function toast(msg, err) {
 }
 
 // ================= 화면 전환 =================
-const UI_VER = '12-06d';
+const UI_VER = '12-06e';
 const MAIN = document.getElementById('main');
 // index.html 이 예전 것이어도 동작하도록, 앱 상자(#app)가 없으면 여기서 만든다
 let APP = document.getElementById('app');
@@ -250,15 +250,17 @@ VIEWS.check = p => {
     const rows = mem.map(s => {
       const a = att.find(x => x.student_id === s.id);
       const cy = cyc(s), pend = openMk(s.id).length;
-      return `<div class="check-row" data-sid="${s.id}">
-        <span class="nm"><span class="nm-top">${gt(s)}<a href="#" data-go="student" data-id="${s.id}"><b class="nm-${sxc(s)}">${h(s.name)}</b></a></span>
-          <span class="nm-sub">${tags(s)}${s.class_id !== c.id ? '<span class="badge">다른 반</span>' : ''}
-          ${!cy.monthly ? `<span class="badge ${cy.complete ? 'red' : ''}">${cy.cycle}차 ${cy.used}/${cy.size}</span>` : ''}
-          ${pend ? `<span class="badge red">보강 ${pend}</span>` : ''}</span></span>
-        <span class="btns"><span class="seg">${D.consts.ATT.map(x => `<label><input type="radio" name="att_${s.id}" value="${x}" ${a && a.status === x ? 'checked' : ''}><span class="a-${x}">${x}</span></label>`).join('')}</span>
-        <span class="seg hw"><small class="muted">숙제</small>${HW.filter(([v]) => v).map(([v, t]) => `<label><input type="radio" name="hw_${s.id}" value="${v}" ${(a ? a.hw : '') === v ? 'checked' : ''}><span class="h-${v}">${t}</span></label>`).join('')}</span></span>
-        ${s.memo ? `<small class="note-tag ck-note">📌 ${h(s.memo.length > 40 ? s.memo.slice(0, 40) + '…' : s.memo)}</small>` : ''}
-      </div>`;
+      const R = (n, v, label, cls) => `<label><input type="radio" name="${n}_${s.id}" value="${v}" ${a && a[n === 'att' ? 'status' : 'hw'] === v ? 'checked' : ''}><span class="${cls}">${label}</span></label>`;
+      const badges = `${s.class_id !== c.id ? '<span class="badge">다른 반</span>' : ''}${!cy.monthly ? `<span class="badge ${cy.complete ? 'red' : ''}">${cy.cycle}차 ${cy.used}/${cy.size}</span>` : ''}${pend ? `<span class="badge red">보강 ${pend}</span>` : ''}`;
+      const name = `${gt(s)}<a href="#" data-go="student" data-id="${s.id}"><b>${h(s.name)}</b></a>`;
+      const note = s.memo ? `<small class="note-tag ck-note">📌 ${h(s.memo.length > 40 ? s.memo.slice(0, 40) + '…' : s.memo)}</small>` : '';
+      const HW3 = [['완료', '✔', '했음'], ['일부', '△', '일부'], ['안함', '✖', '안함']];
+      // 출석 입력 (2026-12 B안): 큰 출석 버튼 + 숙제 동그라미, 지각·조퇴·결석·보강은 접어 둠
+      const other = a && a.status && a.status !== '출석';
+      return `<div class="ckB" data-sid="${s.id}"><div class="ckB-main"><span class="ckB-nm"><span class="ckB-n1">${name}</span><span class="ckB-bd">${badges}</span></span>
+          <span class="seg ckB-hw">${HW3.map(([v, i, t]) => R('hw', v, i, 'h-' + v)).join('')}</span>
+          <span class="seg ckB-ok">${R('att', '출석', '출석', 'a-출석')}</span></div>
+          <details class="ckB-more"${other ? ' open' : ''}><summary>${other ? a.status : '지각·조퇴·결석·보강'}</summary><div class="seg">${['지각', '조퇴', '결석', '보강'].map(x => R('att', x, x, 'a-' + x)).join('')}</div></details>${note}</div>`;
     }).join('');
     return `<form class="card check-card" data-form="check" data-cid="${c.id}" data-date="${day}">
       <h2>${h(c.name)} <span class="badge ${att.length >= mem.length && mem.length ? 'green' : ''}">체크 ${att.length}/${mem.length}</span></h2>
@@ -851,7 +853,7 @@ document.addEventListener('submit', e => {
   const btn = e.submitter;
   switch (f.dataset.form) {
     case 'check': {
-      const rows = [...f.querySelectorAll('.check-row')].map(r => {
+      const rows = [...f.querySelectorAll('[data-sid]')].map(r => {
         const sid = r.dataset.sid;
         const at = r.querySelector(`input[name="att_${sid}"]:checked`), hw = r.querySelector(`input[name="hw_${sid}"]:checked`);
         return { sid: +sid, status: at ? at.value : '', hw: hw ? hw.value : '' };
