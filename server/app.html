@@ -175,7 +175,7 @@ function mkUndo(id) {
 }
 
 // ================= 화면 전환 =================
-const UI_VER = '12-06q';
+const UI_VER = '12-06r';
 const MAIN = document.getElementById('main');
 // index.html 이 예전 것이어도 동작하도록, 앱 상자(#app)가 없으면 여기서 만든다
 let APP = document.getElementById('app');
@@ -210,7 +210,8 @@ function slideIn(dir) {
 }
 // 지난 7일 중 수업이 있었는데 출석을 다 체크하지 않은 날 (오늘은 빼고)
 // 반 학생: 그 반 학생 + 대상학년(예: 6학년 금요일반) 학생
-const inCls = (s, c) => s.class_id === c.id || (!!c.grades && String(c.grades).split(',').includes(String(gradeNum(s) || '')));
+const inCls = (s, c) => s.class_id === c.id || (!!c.grades && String(c.grades).split(',').includes(String(gradeNum(s) || '')) &&
+  !String(c.except || '').split(',').includes(String(s.id)));
 const myCls = s => D.classes.filter(c => c.active && inCls(s, c));
 function missedDays() {
   const out = [];
@@ -940,13 +941,15 @@ VIEWS.settings = () => {
   const cls = D.classes.filter(c => c.active);
   const chipsD = cur => `<div class="st-chips">${'월화수목금토일'.split('').map(d => `<label><input type="checkbox" name="days" value="${d}" ${String(cur || '').includes(d) ? 'checked' : ''}><span>${d}</span></label>`).join('')}</div>`;
   const chipsG = cur => `<div class="st-chips g">${'123456'.split('').map(g => `<label><input type="checkbox" name="grades" value="${g}" ${String(cur || '').split(',').includes(g) ? 'checked' : ''}><span>${g}학년</span></label>`).join('')}</div>`;
-  const sum = c => `${c.days.split(',').join('·')} ${h(c.start)}–${h(c.end)}${c.grades ? ' · ' + String(c.grades).split(',').map(g => g + '학년').join('·') + ' 함께' : ''}`;
+  const sum = c => `${c.days.split(',').join('·')} ${h(c.start)}–${h(c.end)}${c.grades ? ' · ' + String(c.grades).split(',').map(g => g + '학년').join('·') + ' 함께' : ''}${c.except ? ` (${String(c.except).split(',').filter(Boolean).map(i => h(stu(+i).name || '')).join('·')} 빼고)` : ''}`;
   const n = c => active().filter(s => inCls(s, c)).length;
   const clsForm = c => `<form class="form st-cf" data-form="class" ${c ? `data-id="${c.id}"` : ''}>
       <label>반 이름<input name="name" value="${c ? h(c.name) : ''}" maxlength="30" required placeholder="예: 금요반"></label>
       <div class="st-lb">수업 요일</div>${chipsD(c ? c.days : '')}
       <div class="st-time"><label>시작<input type="time" name="start" value="${c ? h(c.start) : '16:00'}"></label><span>~</span><label>끝<input type="time" name="end" value="${c ? h(c.end) : '17:30'}"></label></div>
       <div class="st-lb">함께 들을 학년 <small>(고르면 원래 반과 상관없이 이 반에도 나와요)</small></div>${chipsG(c ? c.grades : '')}
+      ${c && c.grades ? (() => { const gs = String(c.grades).split(','), ex = String(c.except || '').split(','), who = sortStudents(active().filter(s => s.class_id !== c.id && gs.includes(String(gradeNum(s)))));
+        return who.length ? `<div class="st-lb">이 반에서 뺄 학생 <small>(누르면 빨갛게 빠져요)</small></div><div class="st-chips x">${who.map(s => `<label><input type="checkbox" name="except" value="${s.id}" ${ex.includes(String(s.id)) ? 'checked' : ''}><span>${h(s.name)}</span></label>`).join('')}</div>` : ''; })() : ''}
       <p class="st-act"><button class="btn primary">${c ? '저장' : '반 만들기'}</button>${c ? `<button type="button" class="link" data-act="class-del" data-id="${c.id}">반 숨기기</button>` : ''}</p></form>`;
   const bkOk = D.settings.backup && D.settings.backup >= addDays(D.today, -8);
   const info = `<form class="form" data-form="settings">
@@ -1111,7 +1114,7 @@ document.addEventListener('submit', e => {
     case 'fixed-add': call('addFixed', f.dataset.month, fd.getAll('fx')); break;
     case 'fixed-save': { const c = fd.getAll('fc'), m = fd.getAll('fm'), a = fd.getAll('fa');
       call('saveFixed', c.map((x, i) => ({ category: x, memo: m[i], amount: a[i] })).filter(x => String(x.amount).replace(/\D/g, ''))); break; }
-    case 'class': call('saveClass', { id, name: v.name, start: v.start, end: v.end, days: fd.getAll('days'), grades: fd.getAll('grades') }); break;
+    case 'class': call('saveClass', { id, name: v.name, start: v.start, end: v.end, days: fd.getAll('days'), grades: fd.getAll('grades'), except: fd.getAll('except') }); break;
     case 'settings': call('saveSettings', v); break;
   }
 });
