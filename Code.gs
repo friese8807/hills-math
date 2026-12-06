@@ -649,6 +649,7 @@ function setup() {
 // ---------------- 매주 자동 백업 ----------------
 // 편집기에서 setupBackup 을 한 번 실행하고 [허용]을 누르면, 매주 일요일 새벽 3시에 이 시트의 사본을
 // 구글 드라이브 '힐스수학 백업' 폴더에 만들고 최근 8개(두 달)만 남긴다. 실수로 지운 자료는 사본에서 되살린다.
+// 권한: drive.file(이 앱이 만든 사본·폴더만) + script.scriptapp(매주 실행) — appsscript.json
 const BACKUP_DIR = '힐스수학 백업', BACKUP_KEEP = 8;
 function setupBackup() {
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'weeklyBackup').forEach(t => ScriptApp.deleteTrigger(t));
