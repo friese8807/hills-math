@@ -109,7 +109,7 @@ function toast(msg, err) {
 }
 
 // ================= 화면 전환 =================
-const UI_VER = '12-06c';
+const UI_VER = '12-06d';
 const MAIN = document.getElementById('main');
 // index.html 이 예전 것이어도 동작하도록, 앱 상자(#app)가 없으면 여기서 만든다
 let APP = document.getElementById('app');
@@ -303,7 +303,7 @@ function bookGroups(list, sort) {
   return [...m.keys()].sort(order).map(k => [k, m.get(k).sort(sort === 'cls' ? (a, b) => a.id - b.id : byName)]);
 }
 VIEWS.book = p => {
-  const cid = p.cid ? +p.cid : 0, sort = p.kind || 'cls', mode = p.tab || 'cycle', month = p.month || thisMonth();
+  const cid = p.cid ? +p.cid : 0, sort = p.kind || 'grade', mode = p.tab || 'date', month = p.month || thisMonth();
   const list = active().filter(s => !cid || s.class_id === cid);
   const groups = bookGroups(list, sort);
   const lk = (k, v, label, on) => `<a href="#" data-go="book" data-cid="${k === 'cid' ? v : cid || ''}" data-kind="${k === 'kind' ? v : sort}" data-tab="${k === 'tab' ? v : mode}" data-month="${month}" class="${on ? 'on' : ''}">${label}</a>`;
