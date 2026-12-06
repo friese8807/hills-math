@@ -109,7 +109,7 @@ function toast(msg, err) {
 }
 
 // ================= 화면 전환 =================
-const UI_VER = '12-06b';
+const UI_VER = '12-06c';
 const MAIN = document.getElementById('main');
 // index.html 이 예전 것이어도 동작하도록, 앱 상자(#app)가 없으면 여기서 만든다
 let APP = document.getElementById('app');
@@ -195,6 +195,47 @@ VIEWS.home = () => {
   <a class="hk-go" href="#" data-go="check">✏️ 오늘 출석체크</a>`;
 };
 
+// ---------- 출석 달력: 한 주 띠 + 한 달 펼치기 (2026-12 B안) ----------
+function dayState(d) {
+  const cl = D.classes.filter(c => c.active && c.days.split(',').includes(wd(d)));
+  const mk = D.makeups.some(x => x.status === '예정' && x.plan_date === d);
+  if (!cl.length) return { st: 'off', mk, n: 0, of: 0 };
+  let n = 0, of = 0;
+  cl.forEach(c => { of += active().filter(s => s.class_id === c.id).length; n += D.attendance.filter(a => a.class_id === c.id && a.date === d).length; });
+  const st = d > D.today ? 'future' : n >= of && of ? 'done' : n ? 'part' : 'miss';
+  return { st, mk, n: Math.min(n, of), of };
+}
+function monthGrid(month, day, all) {
+  const first = dt(month + '-01'), start = addDays(month + '-01', -first.getDay());
+  const cells = [];
+  for (let i = 0; i < 42; i++) {
+    const d = addDays(start, i);
+    if (i >= 35 && d.slice(0, 7) !== month) break;
+    const s = dayState(d), out = d.slice(0, 7) !== month;
+    cells.push(`<a href="#" data-go="check" data-date="${d}" data-all="${all ? 1 : ''}" class="cd ${s.st}${out ? ' out' : ''}${d === day ? ' sel' : ''}${d === D.today ? ' today' : ''}">
+      <b>${+d.slice(8)}</b><i></i>${s.mk ? '<em></em>' : ''}</a>`);
+  }
+  return `<div class="cal-wd">${[...WD].map((w, i) => `<span class="${i === 0 ? 'sun' : i === 6 ? 'sat' : ''}">${w}</span>`).join('')}</div>
+    <div class="cal-grid">${cells.join('')}</div>`;
+}
+const calLegend = () => `<p class="cal-lg"><span><i class="done"></i>다 체크</span><span><i class="part"></i>일부</span><span><i class="miss"></i>안 함</span><span><i class="mk"></i>보강</span></p>`;
+function calHead(day, all) {
+  const month = S.p.month || day.slice(0, 7);
+  const mnav = `<a class="btn small" href="#" data-go="check" data-date="${day}" data-month="${monthShift(month, -1)}" data-all="${all ? 1 : ''}" aria-label="전 달">‹</a>
+    <b class="cal-m">${month.slice(0, 4)}년 ${+month.slice(5)}월</b>
+    <a class="btn small" href="#" data-go="check" data-date="${day}" data-month="${monthShift(month, 1)}" data-all="${all ? 1 : ''}" aria-label="다음 달">›</a>`;
+    const ws = addDays(day, -dt(day).getDay());
+    const week = Array.from({ length: 7 }, (_, i) => { const d = addDays(ws, i), s = dayState(d);
+      return `<a href="#" data-go="check" data-date="${d}" data-all="${all ? 1 : ''}" class="wk ${s.st}${d === day ? ' sel' : ''}${d === D.today ? ' today' : ''}">
+        <span>${WD[i]}</span><b>${+d.slice(8)}</b><i></i>${s.mk ? '<em></em>' : ''}</a>`; }).join('');
+    return `<section class="card cal B">
+      <div class="cal-top"><a class="btn small" href="#" data-go="check" data-date="${addDays(day, -7)}" data-all="${all ? 1 : ''}" aria-label="전 주">‹</a>
+        <b class="cal-m">${+day.slice(5, 7)}월 ${Math.ceil((dt(day).getDate() + dt(day.slice(0, 7) + '-01').getDay()) / 7)}째 주</b>
+        <a class="btn small" href="#" data-go="check" data-date="${addDays(day, 7)}" data-all="${all ? 1 : ''}" aria-label="다음 주">›</a></div>
+      <div class="wk-row">${week}</div>
+      <details class="cal-more"${S.p.month ? ' open' : ''}><summary>📅 한 달 달력 펼치기</summary><div class="cal-top">${mnav}</div>${monthGrid(month, day, all)}${calLegend()}</details></section>`;
+}
+
 // ---------- 출석체크 ----------
 VIEWS.check = p => {
   const day = p.date || D.today, all = !!p.all;
@@ -233,13 +274,10 @@ VIEWS.check = p => {
         <button class="btn" name="rest" value="1">나머지 모두 출석</button></p>` : ''}
     </form>`;
   }).join('');
-  return `<div class="head">
-    <a class="btn" href="#" data-go="check" data-date="${addDays(day, -1)}" data-all="${all ? 1 : ''}" aria-label="전날">‹</a>
-    <h1>${+day.slice(5, 7)}월 ${+day.slice(8)}일 (${wd(day)}) 출석체크</h1>
-    <a class="btn" href="#" data-go="check" data-date="${addDays(day, 1)}" data-all="${all ? 1 : ''}" aria-label="다음날">›</a></div>
-  <div class="filters"><input type="date" value="${day}" data-nav="check" aria-label="날짜">
-    ${day !== D.today ? '<a class="btn" href="#" data-go="check">오늘</a>' : ''}
-    <a class="btn" href="#" data-go="check" data-date="${day}" data-all="${all ? '' : 1}">${all ? '이 요일 반만' : '모든 반 보기'}</a></div>
+  return `${calHead(day, all)}
+  <div class="head"><h1>${+day.slice(5, 7)}월 ${+day.slice(8)}일 (${wd(day)}) 출석체크</h1>
+    ${day !== D.today ? '<a class="btn small" href="#" data-go="check">오늘</a>' : ''}
+    <a class="btn small" href="#" data-go="check" data-date="${day}" data-all="${all ? '' : 1}">${all ? '이 요일 반만' : '모든 반 보기'}</a></div>
   <p class="muted small">출결과 숙제를 누르고 <b>저장</b>하세요. <b>결석</b>은 보강 현황판에 자동으로 올라가고, <b>보강</b>은 남은 보강을 완료 처리합니다.</p>
   ${planned.length ? `<section class="card mk-group g-plan"><h2>오늘 보강 예정</h2>
     ${planned.map(x => `<div class="row"><span class="grow"><b>${h(stu(x.student_id).name)}</b> ${h(x.plan_time)}
@@ -250,35 +288,70 @@ VIEWS.check = p => {
     <a href="#" data-go="check" data-date="${day}" data-all="1">모든 반 보기</a>로 체크하거나, 설정에서 반의 수업 요일을 정하세요.</p></section>`}`;
 };
 
-// ---------- 출석부 (종이 출석부 모양, 보기 전용) ----------
+// ---------- 출석부 (반·정렬·보기 고르기) ----------
+const ATT_MARK = { 출석: ['●', 'ok'], 지각: ['지', 'late'], 조퇴: ['조', 'late'], 결석: ['✕', 'abs'], 보강: ['보', 'mk'] };
+const attOf = (sid, d) => D.attendance.find(a => a.student_id === sid && a.date === d);
+function bookGroups(list, sort) {
+  const byName = (a, b) => a.name.localeCompare(b.name, 'ko');
+  if (sort === 'name') return [['', list.slice().sort(byName)]];
+  const key = sort === 'grade' ? s => gradeNum(s) ? gradeNum(s) + '학년' : '학년 미정'
+    : sort === 'sex' ? s => s.gender === '남' ? '남학생' : s.gender === '여' ? '여학생' : '성별 미정'
+    : s => clsName(s.class_id) || '반 미배정';
+  const order = sort === 'grade' ? (a, b) => a.localeCompare(b) : sort === 'sex' ? (a, b) => ['남학생', '여학생', '성별 미정'].indexOf(a) - ['남학생', '여학생', '성별 미정'].indexOf(b)
+    : (a, b) => { const ca = D.classes.find(c => c.name === a), cb = D.classes.find(c => c.name === b); return ((ca || {}).id || 999) - ((cb || {}).id || 999); };
+  const m = new Map(); list.forEach(s => { const k = key(s); (m.get(k) || m.set(k, []).get(k)).push(s); });
+  return [...m.keys()].sort(order).map(k => [k, m.get(k).sort(sort === 'cls' ? (a, b) => a.id - b.id : byName)]);
+}
 VIEWS.book = p => {
-  const cid = p.cid ? +p.cid : 0;
-  const list = sortStudents(active().filter(s => !cid || s.class_id === cid));
-  const items = list.map(s => {
-    const cy = cyc(s);
-    const bill = cy.monthly ? D.tuition.find(b => b.student_id === s.id && b.month === thisMonth() && b.cycle === 0)
-      : D.tuition.find(b => b.student_id === s.id && b.cycle === cy.cycle);
-    const absent = cy.cells.length ? D.attendance.filter(a => a.student_id === s.id && a.status === '결석' && a.date >= cy.cells[0]).length : 0;
-    const mk = st => D.makeups.filter(x => x.student_id === s.id && x.status === st && (st !== '완료' || x.done_date.startsWith(thisMonth()))).length;
-    return { s, cy, bill, absent, wait: mk('대기'), plan: mk('예정'), done: mk('완료') };
-  });
-  const W = Math.max(8, ...items.map(x => x.cy.monthly ? x.cy.cells.length : x.cy.size));
-  return `<div class="head"><h1>출석부</h1><a class="btn primary" href="#" data-go="check">✅ 출석체크 하기</a>
-    <select data-nav="book" aria-label="반"><option value="">전체 재원생</option>${options(D.classes.filter(c => c.active).map(c => [c.id, c.name]), cid)}</select></div>
-  <p class="muted small">회차제는 진행 중인 묶음, 월정액은 이번 달 출석 날짜가 칸에 채워집니다. 이 화면은 보기 전용이에요.
-    보강 칸: <span class="badge red">날짜 미정</span> <span class="badge yellow">들어야 함</span> <span class="badge green">이번 달 완료</span></p>
-  <section class="card"><div class="table-wrap"><table class="book">
-    <tr><th>#</th><th>학년</th><th>이름</th>${Array.from({ length: W }, (_, i) => `<th>${i + 1}</th>`).join('')}<th>결석</th><th>보강</th><th>수강료</th></tr>
-    ${items.map((x, i) => `<tr><td>${i + 1}</td><td>${h(x.s.grade)}</td>
-      <td class="nm"><a href="#" data-go="student" data-id="${x.s.id}">${h(x.s.name)}</a>${!x.cy.monthly ? `<br><small class="muted">${x.cy.cycle}차 · ${x.cy.used}/${x.cy.size}</small>` : ''}</td>
-      ${Array.from({ length: W }, (_, n) => n < x.cy.cells.length ? `<td class="cell on">${md(x.cy.cells[n])}</td>`
-        : (!x.cy.monthly && n >= x.cy.size ? '<td class="cell off"></td>' : '<td class="cell"></td>')).join('')}
-      <td>${x.absent || ''}</td>
-      <td class="mk-cell">${x.wait ? `<span class="badge red">날짜 미정 ${x.wait}</span>` : ''}${x.plan ? `<span class="badge yellow">들어야 함 ${x.plan}</span>` : ''}${x.done ? `<span class="badge green">완료 ${x.done}</span>` : ''}</td>
-      <td>${x.bill ? (x.bill.paid_date ? '<span class="badge green">납부</span>' : '<span class="badge red">미납</span>') : '<small class="muted">-</small>'}</td></tr>`).join('')
-      || `<tr><td colspan="${W + 6}" class="muted">재원생이 없습니다.</td></tr>`}
-  </table></div></section>`;
+  const cid = p.cid ? +p.cid : 0, sort = p.kind || 'cls', mode = p.tab || 'cycle', month = p.month || thisMonth();
+  const list = active().filter(s => !cid || s.class_id === cid);
+  const groups = bookGroups(list, sort);
+  const lk = (k, v, label, on) => `<a href="#" data-go="book" data-cid="${k === 'cid' ? v : cid || ''}" data-kind="${k === 'kind' ? v : sort}" data-tab="${k === 'tab' ? v : mode}" data-month="${month}" class="${on ? 'on' : ''}">${label}</a>`;
+  const bar = `<div class="bk-bar">
+    <div class="bk-row"><span>반</span>${lk('cid', '', '전체', !cid)}${D.classes.filter(c => c.active).map(c => lk('cid', c.id, h(c.name), cid === c.id)).join('')}</div>
+    <div class="bk-row"><span>정렬</span>${[['cls', '반별'], ['name', '가나다'], ['grade', '학년'], ['sex', '남녀']].map(([v, t]) => lk('kind', v, t, sort === v)).join('')}</div>
+    <div class="bk-row"><span>보기</span>${lk('tab', 'cycle', '회차별', mode === 'cycle')}${lk('tab', 'date', '날짜별', mode === 'date')}</div></div>`;
+  const head = `<div class="head"><h1>출석부 <small class="muted">${list.length}명</small></h1><a class="btn small primary" href="#" data-go="check">✅ 출석체크</a></div>${bar}`;
+  if (!list.length) return head + '<section class="card"><p class="muted">재원생이 없습니다.</p></section>';
+  return head + (mode === 'date' ? bookByDate(groups, month, cid, sort) : bookByCycle(groups));
 };
+function bookInfo(s) {
+  const cy = cyc(s);
+  const bill = cy.monthly ? D.tuition.find(b => b.student_id === s.id && b.month === thisMonth() && b.cycle === 0) : D.tuition.find(b => b.student_id === s.id && b.cycle === cy.cycle);
+  const wait = D.makeups.filter(x => x.student_id === s.id && x.status === '대기').length, plan = D.makeups.filter(x => x.student_id === s.id && x.status === '예정').length;
+  return { cy, bill, wait, plan };
+}
+const bkBadges = x => `${x.wait ? `<span class="badge red">보강 미정 ${x.wait}</span>` : ''}${x.plan ? `<span class="badge yellow">보강 예정 ${x.plan}</span>` : ''}${x.bill ? (x.bill.paid_date ? '<span class="badge green">납부</span>' : '<span class="badge red">미납</span>') : ''}`;
+function bkCells(s, x) {
+  const n = x.cy.monthly ? Math.max(8, x.cy.cells.length) : x.cy.size;
+  return Array.from({ length: n }, (_, i) => { const d = x.cy.cells[i]; if (!d) return `<i class="c${!x.cy.monthly && i >= x.cy.size ? ' x' : ''}"></i>`;
+    const a = attOf(s.id, d), m = ATT_MARK[(a || {}).status] || ['●', 'ok']; return `<i class="c ${m[1]}"><b>${md(d)}</b></i>`; }).join('');
+}
+function bookByCycle(groups) {
+  return groups.map(([g, ss]) => `${g ? `<h3 class="bk-g">${h(g)} <small>${ss.length}명</small></h3>` : ''}<div class="bk-cards">${ss.map(s => { const x = bookInfo(s), pct = x.cy.monthly ? 0 : Math.round(x.cy.used / x.cy.size * 100);
+    return `<a class="bk-card${x.cy.complete ? ' full' : ''}" href="#" data-go="student" data-id="${s.id}"><div class="bk-top">${gt(s)}<b>${h(s.name)}</b><span class="bk-cnt">${x.cy.monthly ? '이번 달 ' + x.cy.used + '회' : x.cy.cycle + '차 <b>' + x.cy.used + '</b>/' + x.cy.size}</span></div>
+      ${x.cy.monthly ? '' : `<div class="bk-prog"><i style="width:${pct}%"></i></div>`}<div class="bk-cells">${bkCells(s, x)}</div><div class="bk-bd">${bkBadges(x)}</div></a>`; }).join('')}</div>`).join('');
+}
+function bookByDate(groups, month, cid, sort) {
+  const ids = new Set(groups.flatMap(([, ss]) => ss.map(s => s.id)));
+  const cls = D.classes.filter(c => c.active && (!cid || c.id === cid));
+  const last = iso(new Date(+month.slice(0, 4), +month.slice(5, 7), 0)), dates = [];
+  for (let d = month + '-01'; d <= last; d = addDays(d, 1)) {
+    if (cls.some(c => c.days.split(',').includes(wd(d))) || D.attendance.some(a => a.date === d && ids.has(a.student_id))) dates.push(d);
+  }
+  const nav = `<div class="bk-mnav"><a class="btn small" href="#" data-go="book" data-cid="${cid || ''}" data-kind="${sort}" data-tab="date" data-month="${monthShift(month, -1)}">‹</a>
+    <b>${+month.slice(5)}월 출석</b><a class="btn small" href="#" data-go="book" data-cid="${cid || ''}" data-kind="${sort}" data-tab="date" data-month="${monthShift(month, 1)}">›</a></div>
+    <p class="bk-lg"><span class="ok">●</span> 출석 <span class="late">지</span> 지각·조퇴 <span class="abs">✕</span> 결석 <span class="mk">보</span> 보강 <span class="abs" style="opacity:.55">○</span> 체크 안 함</p>`;
+  const rows = groups.map(([g, ss]) => `${g ? `<tr class="gh"><th colspan="${dates.length + 2}">${h(g)} · ${ss.length}명</th></tr>` : ''}` + ss.map(s => {
+    const c = cls.find(x => x.id === s.class_id) || D.classes.find(x => x.id === s.class_id);
+    let n = 0;
+    const cells = dates.map(d => { const a = attOf(s.id, d); if (a && COUNTED.has(a.status)) n++;
+      if (a) { const m = ATT_MARK[a.status]; return `<td class="${m[1]}">${m[0]}</td>`; }
+      const mine = c && c.days.split(',').includes(wd(d));
+      return `<td class="${mine ? (d <= D.today ? 'none' : '') : 'no'}">${mine && d <= D.today ? '○' : ''}</td>`; }).join('');
+    return `<tr><th class="nm"><a href="#" data-go="student" data-id="${s.id}">${gt(s)}${h(s.name)}</a></th>${cells}<td class="sum">${n}</td></tr>`; }).join('')).join('');
+  return nav + `<section class="card bk-date"><div class="table-wrap"><table class="bkd"><tr><th class="nm">이름</th>${dates.map(d => `<th class="${d === D.today ? 'today' : ''}">${+d.slice(8)}<small>${wd(d)}</small></th>`).join('')}<th>계</th></tr>${rows}</table></div></section>`;
+}
 
 // ---------- 보강 ----------
 function mkRow(x) {
@@ -382,7 +455,6 @@ VIEWS.students = p => {
   ${gfilter}
   ${noSx ? `<p class="note small">성별이 비어 있는 학생 ${noSx}명 — <a href="#" data-go="feeSheet">한 번에 입력</a>에서 남/여를 눌러 주세요.</p>` : ''}
   <section class="stu-list">${list.map(s => `<a class="stu ${sxc(s)}${s.status !== '재원' ? ' dim' : ''}" href="#" data-go="student" data-id="${s.id}">
-    ${gbar(s, true)}<span class="av" aria-hidden="true">${s.gender === '남' ? '👦' : s.gender === '여' ? '👧' : '🙂'}</span>
     <span class="grow"><span class="stu-top">${gt(s)}<b class="nm">${h(s.name)}</b></span>
     <small class="muted">${h(clsName(s.class_id)) || '반 미배정'}${s.status !== '재원' ? ' · ' + h(s.status) : ''}</small>
     ${s.memo ? `<small class="note-tag">📌 ${h(s.memo.length > 30 ? s.memo.slice(0, 30) + '…' : s.memo)}</small>` : ''}</span></a>`).join('') || '<p class="muted">학생이 없습니다.</p>'}</section>
