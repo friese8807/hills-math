@@ -175,7 +175,7 @@ function mkUndo(id) {
 }
 
 // ================= 화면 전환 =================
-const UI_VER = '12-06p';
+const UI_VER = '12-06q';
 const MAIN = document.getElementById('main');
 // index.html 이 예전 것이어도 동작하도록, 앱 상자(#app)가 없으면 여기서 만든다
 let APP = document.getElementById('app');
@@ -825,7 +825,7 @@ function receiptView(sub) {
 }
 VIEWS.tuition = p => {
   const tab = p.tab || 'board';
-  const sub = `<nav class="subtabs"><a href="#" data-go="tuition" class="${tab === 'board' ? 'on' : ''}">납부 현황</a>
+  const sub = `<nav class="tu-tabs"><a href="#" data-go="tuition" class="${tab === 'board' ? 'on' : ''}">납부 현황</a>
     <a href="#" data-go="tuition" data-tab="month" class="${tab === 'month' ? 'on' : ''}">월별 청구</a>
     <a href="#" data-go="tuition" data-tab="receipt" class="rc-tab ${tab === 'receipt' ? 'on' : ''}">🧾 영수증 ${rcTodo().length || ''}</a></nav>`;
   const methods = options(D.consts.METHODS);
@@ -840,24 +840,17 @@ VIEWS.tuition = p => {
     const total = G('미납').reduce((a, x) => a + x.unpaid.reduce((b, u) => b + u.amount, 0), 0);
     const m = thisMonth(), got = D.tuition.filter(b => b.paid_date && b.paid_date.startsWith(m)).reduce((a, b) => a + b.amount, 0);
     const billed = D.tuition.filter(b => b.month === m).reduce((a, b) => a + b.amount, 0), rate = billed ? Math.min(100, Math.round(got / billed * 100)) : 0;
-    return `<div class="head"><h1>수강료 납부 현황</h1><a class="btn" href="#" data-go="feeSheet">✏️ 학생별 수강료 입력</a></div>${sub}
-    <section class="card tu-sum"><div class="tu-two"><div><span>${+m.slice(5)}월 받은 돈</span><b>${won(got)}</b></div><div><span>청구</span><b>${won(billed)}</b></div></div>
-      <div class="tu-bar"><i style="width:${rate}%"></i></div><div class="tu-rate">${rate}%</div></section>
-    <div class="stats"><div class="stat ${G('미납').length ? 'warn' : ''}"><span>미납 학생</span><b>${G('미납').length}명</b></div>
-      <div class="stat"><span>미납 금액</span><b>${won(total)}</b></div><div class="stat"><span>납부 완료</span><b>${G('납부').length}명</b></div></div>
-    <section class="card mk-group g-wait"><h2>💸 아직 안 냈어요 <span class="badge red">${G('미납').length}명</span></h2>
-      ${G('미납').map(x => x.unpaid.map(u => `<div class="tu-row"><div class="row">
-        <span class="grow">${gt(x.s)}<a href="#" data-go="student" data-id="${x.s.id}"><b class="nm-${sxc(x.s)}">${h(x.s.name)}</b></a> ${tags(x.s)}<br>
-        <small>${billLabel(u)} · 청구 ${+u.month.slice(5)}월</small></span><b>${won(u.amount)}</b></div>
-        <form class="tu-line" data-form="pay" data-id="${u.id}"><select name="method" class="mini" aria-label="납부 방법">${methods}</select>
-          <button class="btn ok-btn">✔ 냈어요</button>
-          <a class="btn small" href="#" data-go="message" data-id="${x.s.id}" data-kind="tuition">안내문</a></form></div>`).join('')).join('') || '<p class="muted">미납이 없어요 👍</p>'}
-    </section>
-    <section class="card mk-group g-done"><h2>✅ 냈어요 <span class="badge green">${G('납부').length}명</span></h2>
-      ${G('납부').map(x => { const cy = cyc(x.s); return `<div class="row"><span class="grow"><a href="#" data-go="student" data-id="${x.s.id}"><b>${h(x.s.name)}</b></a>
-        ${!cy.monthly ? `<br><small class="muted">지금 ${cy.cycle}차 ${cy.used}/${cy.size}회 · 다음 묶음 시작하면 자동 청구</small>` : ''}</span>
-        <span class="badge green">${md(x.last.paid_date)} ${h(x.last.method)} · ${won(x.last.amount)}</span></div>`; }).join('') || '<p class="muted">아직 없어요</p>'}
-    </section>
+    const due = total, cyTxt = s => { const cy = cyc(s); return cy.monthly ? '월정액' : `${cy.cycle}차 ${cy.used}/${cy.size}`; };
+    // 2026-12 A안: 받을 돈 먼저 (큰 ✔ 냈어요), 낸 학생은 짧게
+    return `<div class="head"><h1>수강료</h1><a class="btn small" href="#" data-go="feeSheet">✏️ 금액 입력</a></div>${sub}
+    <section class="card tx-sum"><div class="tx-top"><div><small>${+m.slice(5)}월 받은 돈</small><b>${won(got)}</b></div><div class="r"><small>못 받은 돈</small><b class="${due ? 'red' : ''}">${won(due)}</b></div></div>
+      <div class="tx-bar"><i style="width:${rate}%"></i></div><div class="tx-sub"><span>${+m.slice(5)}월 청구 ${won(billed)} 중 ${rate}%</span><span>미납 ${G('미납').length}명 · 냄 ${G('납부').length}명</span></div></section>
+    <h2 class="tx-h">💸 받을 돈 <span class="badge ${G('미납').length ? 'red' : 'green'}">${G('미납').length}명</span></h2>
+    ${G('미납').map(x => x.unpaid.map(u => `<form class="tx-due" data-form="pay" data-id="${u.id}">${gt(x.s)}<span class="grow"><a href="#" data-go="student" data-id="${x.s.id}"><b class="nm-${sxc(x.s)}">${h(x.s.name)}</b></a><small>${billLabel(u)} · ${+u.month.slice(5)}월 청구</small></span>
+      <b class="tx-amt">${won(u.amount)}</b><div class="tx-act"><select name="method" class="tx-m" aria-label="납부 방법">${methods}</select><button class="btn primary">✔ 냈어요</button>
+      <a class="btn" href="#" data-go="message" data-id="${x.s.id}" data-kind="tuition" aria-label="수강료 안내문">💬</a></div></form>`).join('')).join('') || '<p class="muted tx-none">미납이 없어요 👍</p>'}
+    <h2 class="tx-h">✅ 냈어요 <span class="badge green">${G('납부').length}명</span></h2>
+    <section class="card tx-paid">${G('납부').map(x => `<a class="tx-pr" href="#" data-go="student" data-id="${x.s.id}"><b>${h(x.s.name)}</b><small>${cyTxt(x.s)}</small><span>${md(x.last.paid_date)} ${h(x.last.method)} · ${won(x.last.amount)}</span></a>`).join('') || '<p class="muted">아직 없어요</p>'}</section>
     ${G('청구전').length ? `<section class="card"><h2>🕒 아직 청구 전 <span class="badge">${G('청구전').length}명</span></h2>
       <p class="muted small">회차제 학생은 묶음의 첫 수업을 출석체크하면 청구가 생깁니다. 월정액은 ‘월별 청구’에서 청구를 만드세요.</p>
       <p class="small">${G('청구전').map(x => `<a href="#" data-go="student" data-id="${x.s.id}">${h(x.s.name)}</a>`).join(', ')}</p></section>` : ''}
@@ -1109,7 +1102,7 @@ document.addEventListener('submit', e => {
     case 'fee-all': call('setFeeAll', v.amount); break;
     case 'score': call('addScore', Object.assign(v, { student_id: id })); break;
     case 'consult': call('addConsult', Object.assign(v, { student_id: id })); break;
-    case 'pay': call('tuitionAction', id, 'pay', { method: v.method, paid_date: v.paid_date || D.today }); break;
+    case 'pay': call('tuitionAction', id, 'pay', { method: v.method, paid_date: v.paid_date || D.today }).then(r => { if (r && !r.queued) toast(r.msg || '납부로 표시했어요', false, () => call('tuitionAction', id, 'unpay', {})); }); break;
     case 'bill-method': call('tuitionAction', id, 'method', v); break;
     case 'bill-amount': call('tuitionAction', id, 'amount', v); break;
     case 'bill-add': call('addBill', Object.assign(v, { month: f.dataset.month })); break;
