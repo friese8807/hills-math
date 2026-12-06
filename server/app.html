@@ -175,7 +175,7 @@ function mkUndo(id) {
 }
 
 // ================= 화면 전환 =================
-const UI_VER = '12-06o';
+const UI_VER = '12-06p';
 const MAIN = document.getElementById('main');
 // index.html 이 예전 것이어도 동작하도록, 앱 상자(#app)가 없으면 여기서 만든다
 let APP = document.getElementById('app');
@@ -944,41 +944,34 @@ VIEWS.money = p => {
 
 // ---------- 설정 ----------
 VIEWS.settings = () => {
-  const gradeBoxes = cur => `<p class="muted small cls-gr-tip">대상 학년 (선택) · 고른 학년 학생은 원래 반과 상관없이 이 반 출석체크에도 나와요</p>
-    <div class="days-pick">${'123456'.split('').map(g => `<label><input type="checkbox" name="grades" value="${g}" ${String(cur || '').split(',').includes(g) ? 'checked' : ''}>${g}학년</label>`).join('')}</div>`;
-  const dayBoxes = cur => '월화수목금토일'.split('').map(d => `<label><input type="checkbox" name="days" value="${d}" ${cur.includes(d) ? 'checked' : ''}>${d}</label>`).join('');
-  return `<h1>설정</h1>
-  <section class="card"><h2>반 · 수업 시간</h2>
-    ${D.classes.filter(c => c.active).map(c => `<form class="cls-row form" data-form="class" data-id="${c.id}">
-      <div class="two"><label>반 이름<input name="name" value="${h(c.name)}" maxlength="30" required></label>
-        <div class="two"><label>시작<input type="time" name="start" value="${h(c.start)}"></label><label>끝<input type="time" name="end" value="${h(c.end)}"></label></div></div>
-      <div class="days-pick">${dayBoxes(c.days)}</div>
-      ${gradeBoxes(c.grades)}
-      <p class="actions"><button class="btn small">저장</button><button type="button" class="link" data-act="class-del" data-id="${c.id}">반 숨기기</button>
-        <small class="muted">학생 ${active().filter(s => inCls(s, c)).length}명</small></p></form>`).join('')}
-    <details><summary>+ 새 반 만들기</summary><form class="form" data-form="class">
-      <label>반 이름<input name="name" maxlength="30" required placeholder="예: 금요반"></label>
-      <div class="days-pick">${dayBoxes('')}</div>
-      ${gradeBoxes('')}
-      <div class="two"><label>시작<input type="time" name="start" value="16:00"></label><label>끝<input type="time" name="end" value="17:30"></label></div>
-      <button class="btn primary">만들기</button></form></details></section>
-  <section class="card"><h2>안내문 기본 정보</h2><form class="form" data-form="settings">
+  const cls = D.classes.filter(c => c.active);
+  const chipsD = cur => `<div class="st-chips">${'월화수목금토일'.split('').map(d => `<label><input type="checkbox" name="days" value="${d}" ${String(cur || '').includes(d) ? 'checked' : ''}><span>${d}</span></label>`).join('')}</div>`;
+  const chipsG = cur => `<div class="st-chips g">${'123456'.split('').map(g => `<label><input type="checkbox" name="grades" value="${g}" ${String(cur || '').split(',').includes(g) ? 'checked' : ''}><span>${g}학년</span></label>`).join('')}</div>`;
+  const sum = c => `${c.days.split(',').join('·')} ${h(c.start)}–${h(c.end)}${c.grades ? ' · ' + String(c.grades).split(',').map(g => g + '학년').join('·') + ' 함께' : ''}`;
+  const n = c => active().filter(s => inCls(s, c)).length;
+  const clsForm = c => `<form class="form st-cf" data-form="class" ${c ? `data-id="${c.id}"` : ''}>
+      <label>반 이름<input name="name" value="${c ? h(c.name) : ''}" maxlength="30" required placeholder="예: 금요반"></label>
+      <div class="st-lb">수업 요일</div>${chipsD(c ? c.days : '')}
+      <div class="st-time"><label>시작<input type="time" name="start" value="${c ? h(c.start) : '16:00'}"></label><span>~</span><label>끝<input type="time" name="end" value="${c ? h(c.end) : '17:30'}"></label></div>
+      <div class="st-lb">함께 들을 학년 <small>(고르면 원래 반과 상관없이 이 반에도 나와요)</small></div>${chipsG(c ? c.grades : '')}
+      <p class="st-act"><button class="btn primary">${c ? '저장' : '반 만들기'}</button>${c ? `<button type="button" class="link" data-act="class-del" data-id="${c.id}">반 숨기기</button>` : ''}</p></form>`;
+  const bkOk = D.settings.backup && D.settings.backup >= addDays(D.today, -8);
+  const info = `<form class="form" data-form="settings">
     <label>공부방 이름<input name="academy" maxlength="50" value="${h(D.settings.academy)}"></label>
     <label>입금 계좌<input name="account" maxlength="100" value="${h(D.settings.account)}" placeholder="예: OO은행 000-0000-0000 (예금주 홍길동)"></label>
     <label>맺음말<input name="closing" maxlength="100" value="${h(D.settings.closing)}" placeholder="예: - 힐스초등수학 드림"></label>
-    <button class="btn primary">저장</button></form></section>
-  <section class="card"><h2>보안 · 백업</h2>
-    <p class="small">• 이 기기: <b>${h(D.me)}</b><br>
-    • 앱 비밀번호를 바꾸려면 PC에서 시트의 Apps Script 편집기를 열어 <b>makePassword</b>를 한 번 실행하세요. 바꾸면 두 폰 모두 새 비밀번호를 다시 넣어야 합니다.<br>
-    • 비밀번호를 8번 틀리면 15분 동안 잠깁니다. 휴대폰을 잃어버리면 바로 비밀번호를 바꾸세요.<br>
-    • 구글 계정(시트 주인)에는 <b>2단계 인증</b>을 꼭 켜 두세요.<br>
-    • 데이터는 구글 시트에 있습니다. 시트의 <b>파일 → 버전 기록</b>으로 예전 상태로 되돌릴 수 있고, 매달 <b>파일 → 다운로드(xlsx)</b>로 따로 보관하면 더 안전합니다.<br>
-    • 시트를 다른 사람과 <b>공유하지 마세요</b>. 아이들과 학부모 개인정보가 들어 있습니다.</p></section>
-  <section class="card"><h2>💾 자동 백업</h2>
-    ${D.settings.backup ? `<p>매주 일요일 새벽에 모든 탭을 구글 드라이브의 <b>힐스초등수학 백업</b> 시트 파일에 날짜별 탭으로 복사하고, 최근 8주만 남겨요. 마지막 백업: <b>${mdw(D.settings.backup)}</b>
-      ${D.settings.backup < addDays(D.today, -8) ? ' <span class="badge red">일주일 넘게 안 됨</span>' : ''}</p>`
-      : '<p class="muted">아직 켜지지 않았어요. 컴퓨터에서 Apps Script 편집기를 열고 <b>setupBackup</b> 을 한 번 실행해 [허용]을 누르면 켜져요.</p>'}</section>
-  <p class="muted small" style="text-align:center">화면 버전 ${UI_VER} · ${innerWidth}×${innerHeight}</p>`;
+    <button class="btn primary">저장</button></form>`;
+  const tips = `<ul class="st-tips"><li>앱 비밀번호 바꾸기: PC의 Apps Script 편집기에서 <b>makePassword</b> 실행 (두 폰 모두 다시 입력)</li>
+    <li>비밀번호 8번 틀리면 15분 잠김 · 폰을 잃어버리면 바로 바꾸기</li><li>구글 계정에 <b>2단계 인증</b> 켜 두기</li><li>시트는 <b>공유하지 않기</b> (아이·학부모 개인정보)</li></ul>`;
+  const bk = `<div class="st-bk ${bkOk ? 'ok' : 'bad'}"><span class="st-bk-i">${bkOk ? '✓' : '!'}</span><span><b>${bkOk ? '자동 백업 켜짐' : D.settings.backup ? '백업이 일주일 넘게 안 됐어요' : '자동 백업 꺼짐'}</b>
+    <small>${D.settings.backup ? `마지막 ${mdw(D.settings.backup)} · 매주 일요일 새벽 · 8주 보관` : '편집기에서 setupBackup 실행'}</small></span></div>`;
+  const foot = `<p class="muted small" style="text-align:center">이 기기: ${h(D.me)} · 화면 버전 ${UI_VER}</p>`;
+  // 2026-12 A안: 아이폰 설정처럼 목록 → 누르면 펼침
+    return `<h1>설정</h1><p class="st-gh">반 · 수업 시간</p><section class="card st-list">
+      ${cls.map(c => `<details class="st-it"><summary><span class="st-ic">📚</span><span class="grow"><b>${h(c.name)}</b><small>${sum(c)}</small></span><em>${n(c)}명</em><i>›</i></summary>${clsForm(c)}</details>`).join('')}
+      <details class="st-it"><summary><span class="st-ic add">＋</span><span class="grow"><b class="pri">새 반 만들기</b></span><i>›</i></summary>${clsForm(null)}</details></section>
+      <p class="st-gh">안내문</p><section class="card st-list"><details class="st-it"><summary><span class="st-ic">✉️</span><span class="grow"><b>${h(D.settings.academy)}</b><small>${D.settings.account ? '계좌 ' + h(D.settings.account) : '입금 계좌 미입력'}</small></span><i>›</i></summary>${info}</details></section>
+      <p class="st-gh">백업 · 보안</p><section class="card st-list"><div class="st-it">${bk}</div><details class="st-it"><summary><span class="st-ic">🔒</span><span class="grow"><b>보안 수칙</b><small>비밀번호 · 2단계 인증 · 공유 금지</small></span><i>›</i></summary>${tips}</details></section>${foot}`;
 };
 
 // ================= 이벤트 =================
