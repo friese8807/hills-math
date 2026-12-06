@@ -175,7 +175,7 @@ function mkUndo(id) {
 }
 
 // ================= 화면 전환 =================
-const UI_VER = '12-06r';
+const UI_VER = '12-06s';
 const MAIN = document.getElementById('main');
 // index.html 이 예전 것이어도 동작하도록, 앱 상자(#app)가 없으면 여기서 만든다
 let APP = document.getElementById('app');
@@ -247,7 +247,7 @@ const toM = s => { const [a, b] = String(s || '0:0').split(':').map(Number); ret
 VIEWS.home = () => {
   const t = D.today, m = thisMonth();
   const cls = D.classes.filter(c => c.active && c.days.split(',').includes(wd(t))).sort((a, b) => a.start < b.start ? -1 : 1)
-    .map(c => { const mem = active().filter(s => inCls(s, c)); return { c, mem, n: D.attendance.filter(a => a.class_id === c.id && a.date === t).length }; });
+    .map(c => { const mem = active().filter(s => inCls(s, c)); return { c, mem, n: mem.filter(s => checkedOn(s.id, c.id, t)).length }; });
   const kids = cls.reduce((n, x) => n + x.mem.length, 0);
   const unpaid = D.tuition.filter(b => !b.paid_date && stu(b.student_id).id);
   const mkOpen = D.makeups.filter(x => x.status === '대기' || x.status === '예정'), wait = D.makeups.filter(x => x.status === '대기');
@@ -277,12 +277,14 @@ VIEWS.home = () => {
 };
 
 // ---------- 출석 달력: 한 주 띠 + 한 달 펼치기 (2026-12 B안) ----------
+const checkedOn = (sid, cid, d) => D.attendance.some(a => a.student_id === sid && a.date === d && (a.class_id === cid || !D.attendance.some(b => b.student_id === sid && b.date === d && b.class_id === cid)));
 function dayState(d) {
   const cl = D.classes.filter(c => c.active && c.days.split(',').includes(wd(d)));
   const mk = D.makeups.some(x => x.status === '예정' && x.plan_date === d);
   if (!cl.length) return { st: 'off', mk, n: 0, of: 0 };
   let n = 0, of = 0;
-  cl.forEach(c => { of += active().filter(s => inCls(s, c)).length; n += D.attendance.filter(a => a.class_id === c.id && a.date === d).length; });
+  // 같은 날 다른 반에 남긴 출결(예: 금요일반 학생의 결석을 월수반으로 등록)도 '체크함'으로 친다
+  cl.forEach(c => { const m = active().filter(s => inCls(s, c)); of += m.length; n += m.filter(s => checkedOn(s.id, c.id, d)).length; });
   const st = d > D.today ? 'future' : n >= of && of ? 'done' : n ? 'part' : 'miss';
   return { st, mk, n: Math.min(n, of), of };
 }
@@ -333,6 +335,7 @@ VIEWS.check = p => {
   const cards = list.map(c => {
     const att = D.attendance.filter(a => a.class_id === c.id && a.date === day);
     const mem = sortStudents(active().filter(s => inCls(s, c)));
+    const nChk = mem.filter(s => checkedOn(s.id, c.id, day)).length;
     att.forEach(a => { if (!mem.some(s => s.id === a.student_id)) mem.push(stu(a.student_id)); });
     const les = D.lessons.find(l => l.class_id === c.id && l.date === day) || {};
     const prev = D.lessons.filter(l => l.class_id === c.id && l.date < day && l.homework).sort((a, b) => a.date < b.date ? 1 : -1)[0];
@@ -340,7 +343,8 @@ VIEWS.check = p => {
       const a = att.find(x => x.student_id === s.id);
       const cy = cyc(s), pend = openMk(s.id).length;
       const R = (n, v, label, cls) => `<label><input type="radio" name="${n}_${s.id}" value="${v}" ${a && a[n === 'att' ? 'status' : 'hw'] === v ? 'checked' : ''}><span class="${cls}">${label}</span></label>`;
-      const badges = `${!inCls(s, c) ? '<span class="badge">다른 반</span>' : ''}${!cy.monthly ? `<span class="badge ${cy.complete ? 'red' : ''}">${cy.cycle}차 ${cy.used}/${cy.size}</span>` : ''}${pend ? `<span class="badge red">보강 ${pend}</span>` : ''}`;
+      const oth = !a && D.attendance.find(x => x.student_id === s.id && x.date === day && x.class_id !== c.id);
+      const badges = `${oth ? `<span class="badge ${oth.status === '결석' ? 'red' : 'green'}">${h(clsName(oth.class_id) || '반 밖')}에 ${h(oth.status)}${oth.memo ? '(' + h(oth.memo) + ')' : ''}</span>` : ''}${!inCls(s, c) ? '<span class="badge">다른 반</span>' : ''}${!cy.monthly ? `<span class="badge ${cy.complete ? 'red' : ''}">${cy.cycle}차 ${cy.used}/${cy.size}</span>` : ''}${pend ? `<span class="badge red">보강 ${pend}</span>` : ''}`;
       const name = `${gt(s)}<a href="#" data-go="student" data-id="${s.id}"><b>${h(s.name)}</b></a>`;
       const note = s.memo ? `<small class="note-tag ck-note">📌 ${h(s.memo.length > 40 ? s.memo.slice(0, 40) + '…' : s.memo)}</small>` : '';
       const HW3 = [['완료', '✔', '했음'], ['일부', '△', '일부'], ['안함', '✖', '안함']];
@@ -354,7 +358,7 @@ VIEWS.check = p => {
           ${absMsg === null ? '' : absMsg ? `<a class="btn small ck-sms" href="${h(absMsg)}">💬 결석 안내 문자</a>` : `<small class="muted ck-sms">학부모 번호가 없어 결석 문자를 못 보내요 · <a href="#" data-go="studentEdit" data-id="${s.id}">번호 넣기</a></small>`}${note}</div>`;
     }).join('');
     return `<form class="card check-card" data-form="check" data-cid="${c.id}" data-date="${day}">
-      <h2>${h(c.name)} <span class="badge ${att.length >= mem.length && mem.length ? 'green' : ''}">체크 ${att.length}/${mem.length}</span></h2>
+      <h2>${h(c.name)} <span class="badge ${nChk >= mem.length && mem.length ? 'green' : ''}">체크 ${nChk}/${mem.length}</span></h2>
       ${prev ? `<p class="note small">지난 수업(${md(prev.date)}) 숙제: <b>${h(prev.homework)}</b></p>` : ''}
       ${rows || '<p class="muted">이 반에 학생이 없습니다. 학생 화면에서 반을 정해 주세요.</p>'}
       <details class="lesson-box" ${les.progress || les.homework ? 'open' : ''}><summary>📖 진도 · 다음 숙제 기록</summary>
