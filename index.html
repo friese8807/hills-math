@@ -55,7 +55,7 @@ document.write(h);})();
 'use strict';
 // Apps Script 'API' 배포 주소 (…/exec). '나'로 실행 + '모든 사용자' 배포여야 한다.
 const API_URL = 'https://script.google.com/macros/s/AKfycbxNV4BAh9xyHbRgFFBX6iIkw6vbXinVchicZt--G03Duos49Y8WCQJGp5FHEmXtnmwl/exec';
-const KEY = 'hills.token', DEV = 'hills.device';
+const KEY = 'hills.token', DEV = 'hills.device', VER = 'hills.uiver', UI = 'hills.ui';
 
 function store(k, v) { try { if (v === undefined) return localStorage.getItem(k) || ''; if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return ''; } }
 
@@ -126,13 +126,18 @@ async function start() {
   const slow = setTimeout(() => { const el = document.getElementById('slow');
     if (el && my === tries) el.innerHTML = '<p class="muted" style="word-break:keep-all;text-wrap:balance">연결이 느려요. 조금 더 기다리거나 다시 시도해 주세요.</p><button onclick="start()">다시 시도</button>'; }, 8000);
   let b;
-  try { b = await api('boot'); } catch (e) {
+  try { b = await api('boot', [store(VER)]); } catch (e) {
     clearTimeout(slow); if (my !== tries) return;
     if (store(KEY)) box.innerHTML = '<div><p class="err">' + esc(e.message) + '</p><button onclick="start()">다시 시도</button>' +
       '<p><a href="#" onclick="store(KEY, null); showLogin(\'\'); return false;">비밀번호 다시 넣기</a></p></div>';
     return;
   }
   clearTimeout(slow); if (my !== tries) return;
+  // 속도: 화면 코드(style·app)는 휴대폰에 저장해 두고, 서버 것과 같으면 서버가 다시 보내지 않는다
+  if (b.app) { const j = JSON.stringify({ style: b.style, app: b.app }); store(VER, null); store(UI, null); store(UI, j); if (store(UI) === j) store(VER, b.ver); }
+  else { let ui = null; try { ui = JSON.parse(store(UI)); } catch (e) { /* 아래에서 다시 받음 */ }
+    if (!ui || !ui.app) { store(VER, null); return start(); }   // 저장본이 없어졌으면 처음부터 다시
+    b.style = ui.style; b.app = ui.app; }
   // 서버의 style·app 을 붙인다 (화면 수정은 Apps Script 배포만으로 반영된다)
   const tpl = document.createElement('template');
   tpl.innerHTML = b.style;

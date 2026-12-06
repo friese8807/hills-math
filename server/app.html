@@ -46,8 +46,15 @@ const options = (list, cur) => list.map(x => {
   return `<option value="${h(v)}" ${String(v) === String(cur) ? 'selected' : ''}>${h(t)}</option>`;
 }).join('');
 
+// 속도: 학생마다 출결 전체를 훑지 않도록, 출결 목록이 바뀔 때 한 번만 학생별로 묶어 둔다
+let cntSrc = null, cntMap = new Map();
 function counted(sid) {
-  return D.attendance.filter(a => a.student_id === sid && COUNTED.has(a.status)).map(a => a.date).sort();
+  if (cntSrc !== D.attendance) {
+    cntSrc = D.attendance; cntMap = new Map();
+    D.attendance.forEach(a => { if (COUNTED.has(a.status)) (cntMap.get(a.student_id) || cntMap.set(a.student_id, []).get(a.student_id)).push(a.date); });
+    cntMap.forEach(v => v.sort());
+  }
+  return (cntMap.get(sid) || []).slice();
 }
 // 종이 출석부의 '현재 줄': 회차제는 몇 번째 묶음의 몇 회째, 월정액은 이번 달 출석 날짜
 function cyc(st) {
@@ -74,7 +81,8 @@ function call(fn, ...args) {
     google.script.run
       .withSuccessHandler(res => {
         busy.hidden = true;
-        if (res && res.data) D = res.data;
+        if (res && res.part) D = Object.assign({}, D, res.part);   // 서버는 바뀐 탭만 보낸다
+        else if (res && res.data) D = res.data;
         render();
         toast(res && res.msg);
         resolve(res);
@@ -98,7 +106,7 @@ function toast(msg, err) {
 }
 
 // ================= 화면 전환 =================
-const UI_VER = '11-21b';
+const UI_VER = '12-06';
 const MAIN = document.getElementById('main');
 // index.html 이 예전 것이어도 동작하도록, 앱 상자(#app)가 없으면 여기서 만든다
 let APP = document.getElementById('app');

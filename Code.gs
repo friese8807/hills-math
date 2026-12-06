@@ -59,8 +59,9 @@ function doPost(e) {
     const fn = String(req.fn || '');
     if (API_FNS.indexOf(fn) < 0) throw new Error('허용되지 않은 요청입니다.');
     const args = Array.isArray(req.args) ? req.args.slice(0, 5) : [];
-    const res = fn === 'boot' ? apiBoot_() : globalThis[fn].apply(null, args);
+    const res = fn === 'boot' ? apiBoot_(args[0]) : globalThis[fn].apply(null, args);
     out = { ok: true, res: res };
+    if (!SCHEMA_OK_) schemaMark_();   // 처음 한 번: 탭 머리글을 확인해 두고 다음부터 검사를 건너뛴다
   } catch (err) {
     out = { ok: false, error: String((err && err.message) || err) };
   } finally {
@@ -69,8 +70,12 @@ function doPost(e) {
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
 }
 
-function apiBoot_() {
-  return { style: include_('style'), app: include_('app'), data: snapshot_(new Db_()) };
+// have: 휴대폰에 저장된 화면 코드의 지문. 같으면 화면 코드(약 110KB)를 빼고 데이터만 보낸다.
+function apiBoot_(have) {
+  const style = include_('style'), app = include_('app');
+  const ver = apiHash_('ui', style + app).slice(0, 16);
+  const data = snapshot_(new Db_());
+  return have === ver ? { ver, data } : { ver, style, app, data };
 }
 
 function apiHash_(salt, pw) {
@@ -146,10 +151,17 @@ function auth_() {
 // ---------------- 시트 읽기/쓰기 ----------------
 function today_() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'); }
 
+// 속도: 한 요청 안에서 같은 탭을 여러 번 찾지 않도록 기억한다. 머리글(열 수) 검사는 SCHEMA 가 바뀐 뒤 처음 한 번만 한다.
+const SHEETS_ = {};
+let SS_ = null, SCHEMA_OK_ = null;
+const SCHEMA_SIG_ = Object.keys(SCHEMA).map(k => k + SCHEMA[k][1].length).join(',');
 function sheet_(key) {
+  if (SHEETS_[key]) return SHEETS_[key];
   const [title, cols] = SCHEMA[key];
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = SS_ || (SS_ = SpreadsheetApp.getActiveSpreadsheet());
+  if (SCHEMA_OK_ === null) SCHEMA_OK_ = PropertiesService.getScriptProperties().getProperty('SCHEMA_SIG') === SCHEMA_SIG_;
   let sh = ss.getSheetByName(title);
+  if (sh && SCHEMA_OK_) return (SHEETS_[key] = sh);
   if (!sh) {
     sh = ss.insertSheet(title);
     sh.getRange(1, 1, 1, cols.length).setValues([cols.map(c => c[1])]).setFontWeight('bold');
@@ -160,7 +172,14 @@ function sheet_(key) {
     sh.getRange(1, 1, 1, cols.length).setValues([cols.map(c => c[1])]).setFontWeight('bold');
     sh.getRange(1, 1, sh.getMaxRows(), cols.length).setNumberFormat('@');
   }
-  return sh;
+  return (SHEETS_[key] = sh);
+}
+// 모든 탭 머리글을 확인한 뒤 표시해 두면, 다음 요청부터는 열 수 검사를 건너뛴다
+function schemaMark_() {
+  if (SCHEMA_OK_) return;
+  Object.keys(SCHEMA).forEach(sheet_);
+  PropertiesService.getScriptProperties().setProperty('SCHEMA_SIG', SCHEMA_SIG_);
+  SCHEMA_OK_ = true;
 }
 
 // 수식으로 해석될 수 있는 값(=, +, -, @ 로 시작)은 글자로 저장한다 (시트 수식 주입 방지).
@@ -170,17 +189,17 @@ function cell_(v) {
   return /^[=+\-@]/.test(s) ? "'" + s : s;
 }
 
-function Db_() { this.cache = {}; this.dirty = {}; }
+function Db_() { this.cache = {}; this.dirty = {}; this.rows = {}; }
 Db_.prototype.all = function (key) {
   if (!this.cache[key]) {
     const cols = SCHEMA[key][1];
     const sh = sheet_(key);
-    const n = sh.getLastRow() - 1;
-    const vals = n > 0 ? sh.getRange(2, 1, n, cols.length).getValues() : [];
+    const vals = sh.getDataRange().getValues().slice(1);   // 머리글 줄 빼기
+    this.rows[key] = vals.length;
     this.cache[key] = vals.filter(r => r.some(v => v !== '' && v !== null)).map(r => {
       const o = {};
       cols.forEach((c, i) => {
-        let v = r[i];
+        let v = i < r.length ? r[i] : '';
         if (v instanceof Date) v = Utilities.formatDate(v, TZ, 'yyyy-MM-dd');
         o[c[0]] = NUMS.has(c[0]) ? (Number(v) || 0) : String(v === null || v === undefined ? '' : v);
       });
@@ -209,30 +228,36 @@ Db_.prototype.commit = function () {
     const cols = SCHEMA[key][1];
     const sh = sheet_(key);
     const rows = this.cache[key];
-    const last = sh.getLastRow();
-    if (last > 1) sh.getRange(2, 1, last - 1, cols.length).clearContent();
+    const old = key in this.rows ? this.rows[key] : Math.max(0, sh.getLastRow() - 1);   // 읽을 때 있던 줄 수 (머리글 제외)
     if (rows.length) {
-      if (sh.getMaxRows() < rows.length + 1) sh.insertRowsAfter(sh.getMaxRows(), rows.length + 1 - sh.getMaxRows());
-      const rng = sh.getRange(2, 1, rows.length, cols.length);
-      rng.setNumberFormat('@');
-      rng.setValues(rows.map(o => cols.map(c => cell_(o[c[0]]))));
+      const max = sh.getMaxRows();
+      if (max < rows.length + 1) sh.insertRowsAfter(max, rows.length + 1 - max);
+      if (rows.length > old) sh.getRange(old + 2, 1, rows.length - old, cols.length).setNumberFormat('@');  // 새 줄만 글자 서식
+      sh.getRange(2, 1, rows.length, cols.length).setValues(rows.map(o => cols.map(c => cell_(o[c[0]]))));
     }
+    if (old > rows.length) sh.getRange(rows.length + 2, 1, old - rows.length, cols.length).clearContent();  // 줄어든 만큼만 지우기
+    this.rows[key] = rows.length;
   });
   this.dirty = {};
 };
 
-function snapshot_(db) {
+const SNAP_TABS_ = ['students', 'classes', 'attendance', 'lessons', 'makeups', 'tuition', 'expenses', 'scores', 'consults'];
+function snapshot_(db, keys) {
+  if (keys) {   // 저장 뒤: 바뀐 탭만
+    const o = { today: today_() };
+    keys.forEach(k => { if (SNAP_TABS_.indexOf(k) >= 0) o[k] = db.all(k); });
+    if (keys.indexOf('settings') >= 0) o.settings = snapshot_(db).settings;
+    return o;
+  }
   const st = {};
   db.all('settings').forEach(r => { st[r.key] = r.value; });
-  return {
-    today: today_(),
-    students: db.all('students'), classes: db.all('classes'), attendance: db.all('attendance'),
-    lessons: db.all('lessons'), makeups: db.all('makeups'), tuition: db.all('tuition'),
-    expenses: db.all('expenses'), scores: db.all('scores'), consults: db.all('consults'),
+  const out = { today: today_() };
+  SNAP_TABS_.forEach(k => { out[k] = db.all(k); });
+  return Object.assign(out, {
     settings: { academy: st.academy || '힐스초등수학', account: st.account || '', closing: st.closing || '' },
     consts: { ATT, HW, STATUS, BILLING, METHODS, EXP_CATS },
     me: API_USER_ || String(Session.getActiveUser().getEmail() || ''), users: API_USER_ ? [] : allowedEmails_(),
-  };
+  });
 }
 
 // 모든 저장 작업은 이 함수를 거친다: 권한 확인 → 잠금 → 작업 → 시트 기록 → 새 데이터 반환
@@ -243,18 +268,23 @@ function run_(label, fn) {
   try {
     const db = new Db_();
     const out = fn(db) || {};
-    db.insert('log', { time: Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm:ss'),
-      user: API_USER_ || Session.getActiveUser().getEmail() || '', action: label });
-    const logs = db.all('log');
-    if (logs.length > 2000) db.set('log', logs.slice(-1500));
+    const changed = Object.keys(db.dirty);
     db.commit();
-    return { data: snapshot_(db), msg: out.msg || '저장했어요', id: out.id || null };
+    log_(label);
+    // 바뀐 탭만 돌려준다(part). 예전 화면 코드는 part 를 모르므로 그대로 두고, 새 화면 코드가 D 에 합친다.
+    return { part: snapshot_(db, changed), msg: out.msg || '저장했어요', id: out.id || null };
   } finally {
     lock.releaseLock();
   }
 }
 
 function getAll() { auth_(); return snapshot_(new Db_()); }
+
+function log_(label) {
+  const sh = sheet_('log');
+  sh.appendRow([Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm:ss'), cell_(API_USER_ || Session.getActiveUser().getEmail() || ''), cell_(label)]);
+  if (Math.random() < 0.05) { const n = sh.getLastRow() - 1; if (n > 2000) sh.deleteRows(2, n - 1500); }  // 가끔 오래된 기록 정리
+}
 
 // ---------------- 입력 검사 ----------------
 function str_(v, max) { return String(v === null || v === undefined ? '' : v).trim().slice(0, max || 200); }
@@ -611,6 +641,7 @@ function setup() {
   if (!db.all('students').length) seedRoster_(db);
   if (!db.all('settings').length) db.set('settings', [{ key: 'academy', value: '힐스초등수학' }]);
   db.commit();
+  schemaMark_();
   Logger.log('준비 완료: 학생 %s명, 반 %s개 / 사용 가능한 계정: %s', db.all('students').length, db.all('classes').length, allowedEmails_().join(', '));
 }
 
