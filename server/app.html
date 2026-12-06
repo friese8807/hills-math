@@ -882,7 +882,7 @@ VIEWS.settings = () => {
     • 데이터는 구글 시트에 있습니다. 시트의 <b>파일 → 버전 기록</b>으로 예전 상태로 되돌릴 수 있고, 매달 <b>파일 → 다운로드(xlsx)</b>로 따로 보관하면 더 안전합니다.<br>
     • 시트를 다른 사람과 <b>공유하지 마세요</b>. 아이들과 학부모 개인정보가 들어 있습니다.</p></section>
   <section class="card"><h2>💾 자동 백업</h2>
-    ${D.settings.backup ? `<p>매주 일요일 새벽에 시트 사본을 구글 드라이브 <b>힐스수학 백업</b> 폴더에 만들어요. 마지막 백업: <b>${mdw(D.settings.backup)}</b>
+    ${D.settings.backup ? `<p>매주 일요일 새벽에 모든 탭을 구글 드라이브의 <b>힐스초등수학 백업</b> 시트 파일에 날짜별 탭으로 복사하고, 최근 8주만 남겨요. 마지막 백업: <b>${mdw(D.settings.backup)}</b>
       ${D.settings.backup < addDays(D.today, -8) ? ' <span class="badge red">일주일 넘게 안 됨</span>' : ''}</p>`
       : '<p class="muted">아직 켜지지 않았어요. 컴퓨터에서 Apps Script 편집기를 열고 <b>setupBackup</b> 을 한 번 실행해 [허용]을 누르면 켜져요.</p>'}</section>
   <p class="muted small" style="text-align:center">화면 버전 ${UI_VER} · ${innerWidth}×${innerHeight}</p>`;
