@@ -11,9 +11,12 @@ const TABS = [['home', '홈'], ['check', '출석체크'], ['book', '출석부'],
 
 const BNAV = [['home', '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>', '홈'],
   ['check', '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 3v3h8V3M8 12l3 3 5-6"/>', '출석'],
+  ['book', '<path d="M4 5a2 2 0 0 1 2-2h5v17H6a2 2 0 0 0-2 2z"/><path d="M20 5a2 2 0 0 0-2-2h-5v17h5a2 2 0 0 1 2 2z"/>', '출석부'],
   ['makeups', '<path d="M16.5 3.5l4 4L8 20H4v-4z"/><path d="M14 6l4 4"/>', '보강'],
   ['students', '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.5a5 5 0 0 1 5.5 5"/>', '학생'],
-  ['tuition', '<circle cx="12" cy="12" r="9"/><path d="M7 9l2 7 3-6 3 6 2-7M6.5 12h11"/>', '수강료']];
+  ['tuition', '<circle cx="12" cy="12" r="9"/><path d="M7 9l2 7 3-6 3 6 2-7M6.5 12h11"/>', '수강료'],
+  ['money', '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>', '지출'],
+  ['settings', '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>', '설정']];
 const BIC = p => '<svg class="bic" viewBox="0 0 24 24">' + p + '</svg>';
 const h = v => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g,
   c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -106,7 +109,7 @@ function toast(msg, err) {
 }
 
 // ================= 화면 전환 =================
-const UI_VER = '12-06';
+const UI_VER = '12-06b';
 const MAIN = document.getElementById('main');
 // index.html 이 예전 것이어도 동작하도록, 앱 상자(#app)가 없으면 여기서 만든다
 let APP = document.getElementById('app');
@@ -144,11 +147,9 @@ function render() {
   const tab = { student: 'students', studentEdit: 'students', feeSheet: 'students', message: 'students', mksheet: 'makeups' }[S.view] || S.view;
   document.getElementById('tabs').innerHTML = TABS.map(([v, t]) =>
     `<a href="#" data-go="${v}" class="${tab === v ? 'on' : ''}">${t}</a>`).join('');
-  // 휴대폰: 자주 쓰는 5개는 아래 탭바, 나머지는 '더보기'
-  const moreTabs = ['book', 'money', 'settings'];
+  // 휴대폰: 메뉴 8개를 아래 탭바 한 줄에 (더보기 없음, 새로고침은 위 ↻ 버튼)
   document.getElementById('bnav').innerHTML = BNAV.map(([v, ic, t]) =>
-    `<a href="#" data-go="${v}" class="${tab === v ? 'on' : ''}"><span aria-hidden="true">${BIC(ic)}</span>${t}</a>`).join('') +
-    `<a href="#" data-act="more" class="${moreTabs.includes(tab) ? 'on' : ''}"><span aria-hidden="true">${BIC('<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>')}</span>더보기</a>`;
+    `<a href="#" data-go="${v}" class="${tab === v ? 'on' : ''}"><span aria-hidden="true">${BIC(ic)}</span>${t}</a>`).join('');
   document.getElementById('more').hidden = true;
   MAIN.innerHTML = (VIEWS[S.view] || VIEWS.home)(S.p);
   formDirty = false;
@@ -687,7 +688,8 @@ VIEWS.settings = () => {
     • 비밀번호를 8번 틀리면 15분 동안 잠깁니다. 휴대폰을 잃어버리면 바로 비밀번호를 바꾸세요.<br>
     • 구글 계정(시트 주인)에는 <b>2단계 인증</b>을 꼭 켜 두세요.<br>
     • 데이터는 구글 시트에 있습니다. 시트의 <b>파일 → 버전 기록</b>으로 예전 상태로 되돌릴 수 있고, 매달 <b>파일 → 다운로드(xlsx)</b>로 따로 보관하면 더 안전합니다.<br>
-    • 시트를 다른 사람과 <b>공유하지 마세요</b>. 아이들과 학부모 개인정보가 들어 있습니다.</p></section>`;
+    • 시트를 다른 사람과 <b>공유하지 마세요</b>. 아이들과 학부모 개인정보가 들어 있습니다.</p></section>
+  <p class="muted small" style="text-align:center">화면 버전 ${UI_VER} · ${innerWidth}×${innerHeight}</p>`;
 };
 
 // ================= 이벤트 =================

@@ -510,4 +510,10 @@ button.primary, .btn.primary { background: var(--board); border-color: var(--boa
 .tu-rate { text-align: right; font-weight: 800; color: var(--board); }
 @media (prefers-color-scheme: dark) { .tu-rate { color: var(--primary); } .tu-bar i { background: var(--primary); } }
 .tu-row { padding: .55rem 0; }
+/* 아래 메뉴 8개 한 줄: 좁은 칸에 맞게 글자·아이콘을 줄인다 */
+@media (max-width: 640px) {
+  .bnav { padding-left: .1rem; padding-right: .1rem; }
+  .bnav a { min-width: 0; font-size: .64rem; letter-spacing: -.03em; border-radius: 10px; white-space: nowrap; }
+  .bnav a span .bic { width: 20px; height: 20px; }
+}
 </style>
