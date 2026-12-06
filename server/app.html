@@ -175,7 +175,7 @@ function mkUndo(id) {
 }
 
 // ================= 화면 전환 =================
-const UI_VER = '12-06u';
+const UI_VER = '12-06v';
 const MAIN = document.getElementById('main');
 // index.html 이 예전 것이어도 동작하도록, 앱 상자(#app)가 없으면 여기서 만든다
 let APP = document.getElementById('app');
@@ -743,10 +743,10 @@ VIEWS.reports = p => {
   return `<div class="head"><a class="btn small" href="#" data-go="reports" data-month="${monthShift(m, -1)}" aria-label="전 달">‹</a>
       <h1>📨 ${+m.slice(5)}월 안내문 보내기</h1><a class="btn small" href="#" data-go="reports" data-month="${monthShift(m, 1)}" aria-label="다음 달">›</a></div>
     <div class="rp-prog"><span><b>${done}</b> / ${list.length}명 보냄</span><i><u style="width:${list.length ? done / list.length * 100 : 0}%"></u></i></div>
-    <p class="muted small">한마디를 적고 💬를 누르면 출결·숙제·진도와 그 말이 들어간 안내문으로 문자 앱이 열려요. 번호가 없는 학생은 복사돼요.</p>
+    <p class="muted small">한마디를 적고 💬를 누르면 출결·숙제·진도와 그 말이 들어간 안내문으로 문자 앱이 열려요. 번호가 없는 학생은 복사돼요. 잘못 표시됐으면 <b>✓ 보냄 ✕</b>를 눌러 취소하세요.</p>
     ${list.map(s => { const a = att(s), ok = sent.includes(s.id);
       return `<div class="rpC${ok ? ' ok' : ''}" data-rp="${s.id}"><div class="rpC-top">${gt(s)}<a href="#" data-go="message" data-id="${s.id}" data-kind="report" data-month="${m}"><b>${h(s.name)}</b></a>
-          <small class="muted">출석 ${a.n} · 숙제 ✔${a.hw}${a.ab ? ' · 결석 ' + a.ab : ''}</small>${ok ? '<span class="badge green">✓ 보냄</span>' : ''}</div>
+          <small class="muted">출석 ${a.n} · 숙제 ✔${a.hw}${a.ab ? ' · 결석 ' + a.ab : ''}</small>${ok ? `<button type="button" class="badge green rp-un" data-act="rp-unsend" data-id="${s.id}" data-month="${m}" aria-label="${h(s.name)} 보냄 취소">✓ 보냄 ✕</button>` : ''}</div>
         <div class="rpC-in"><input data-rpnote="${s.id}" data-month="${m}" value="${h(notes[s.id] || '')}" placeholder="선생님 한마디 (예: 분수 계산이 빨라졌어요)" maxlength="200">
           <button type="button" class="btn ${ok ? '' : 'primary'}" data-act="rp-send" data-id="${s.id}" data-month="${m}" aria-label="${h(s.name)} 안내문 보내기">💬</button></div></div>`; }).join('')}`;
 };
@@ -1003,6 +1003,13 @@ document.addEventListener('click', e => {
       (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(fin).catch(() => {
         const x = document.createElement('textarea'); x.value = t; document.body.appendChild(x); x.select();
         try { document.execCommand('copy'); } catch (e2) { /* 무시 */ } x.remove(); fin(); });
+      break;
+    }
+    case 'rp-unsend': {   // 보냄 표시 취소 (휴대폰에만 저장된 표시)
+      const m2 = ds.month, sid = +ds.id, left = getSent(m2).filter(x => x !== sid);
+      try { localStorage.setItem(sentKey(m2), JSON.stringify(left)); } catch (e2) { /* 표시만 못 함 */ }
+      const y = MAIN.scrollTop; render(); MAIN.scrollTop = y;
+      toast('보냄 표시를 취소했어요', false, () => { const s2 = getSent(m2); if (!s2.includes(sid)) { s2.push(sid); try { localStorage.setItem(sentKey(m2), JSON.stringify(s2)); } catch (e3) { /* 무시 */ } } const y2 = MAIN.scrollTop; render(); MAIN.scrollTop = y2; });
       break;
     }
     case 'rp-send': {   // 월말 안내문: 한마디를 넣어 문자 앱을 열고(번호 없으면 복사) 보냄 표시
