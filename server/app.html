@@ -175,7 +175,7 @@ function mkUndo(id) {
 }
 
 // ================= 화면 전환 =================
-const UI_VER = '12-06s';
+const UI_VER = '12-06t';
 const MAIN = document.getElementById('main');
 // index.html 이 예전 것이어도 동작하도록, 앱 상자(#app)가 없으면 여기서 만든다
 let APP = document.getElementById('app');
@@ -412,10 +412,10 @@ VIEWS.book = p => {
   const cc = D.classes.find(c => c.id === cid), list = active().filter(s => !cc || inCls(s, cc));
   const groups = bookGroups(list, sort);
   const lk = (k, v, label, on) => `<a href="#" data-go="book" data-cid="${k === 'cid' ? v : cid || ''}" data-kind="${k === 'kind' ? v : sort}" data-tab="${k === 'tab' ? v : mode}" data-month="${month}" class="${on ? 'on' : ''}">${label}</a>`;
-  const bar = `<div class="bk-bar">
-    <div class="bk-row"><span>반</span>${lk('cid', '', '전체', !cid)}${D.classes.filter(c => c.active).map(c => lk('cid', c.id, h(c.name), cid === c.id)).join('')}</div>
-    <div class="bk-row"><span>정렬</span>${[['cls', '반별'], ['name', '가나다'], ['grade', '학년'], ['sex', '남녀']].map(([v, t]) => lk('kind', v, t, sort === v)).join('')}</div>
-    <div class="bk-row"><span>보기</span>${lk('tab', 'cycle', '회차별', mode === 'cycle')}${lk('tab', 'date', '날짜별', mode === 'date')}</div></div>`;
+  // 2026-12 A안: 반·정렬은 고르는 칸, 보기는 두 칸 단추 — 한 줄
+  const bar = `<div class="b2-bar"><label class="b2-sel"><span>반</span><select data-bk="cid" aria-label="반"><option value="">전체 반</option>${D.classes.filter(c => c.active).map(c => `<option value="${c.id}" ${cid === c.id ? 'selected' : ''}>${h(c.name)}</option>`).join('')}</select></label>
+    <label class="b2-sel"><span>정렬</span><select data-bk="kind" aria-label="정렬">${[['grade', '학년'], ['cls', '반별'], ['name', '가나다'], ['sex', '남녀']].map(([v, t]) => `<option value="${v}" ${sort === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+    <span class="seg b2-seg">${lk('tab', 'date', '날짜별', mode === 'date')}${lk('tab', 'cycle', '회차별', mode === 'cycle')}</span></div>`;
   const head = `<div class="head"><h1>출석부 <small class="muted">${list.length}명</small></h1><a class="btn small primary" href="#" data-go="check">✅ 출석체크</a></div>${bar}`;
   if (!list.length) return head + '<section class="card"><p class="muted">재원생이 없습니다.</p></section>';
   return head + (mode === 'date' ? bookByDate(groups, month, cid, sort) : bookByCycle(groups));
@@ -444,18 +444,18 @@ function bookByDate(groups, month, cid, sort) {
   for (let d = month + '-01'; d <= last; d = addDays(d, 1)) {
     if (cls.some(c => c.days.split(',').includes(wd(d))) || D.attendance.some(a => a.date === d && ids.has(a.student_id))) dates.push(d);
   }
-  const nav = `<div class="bk-mnav"><a class="btn small" href="#" data-go="book" data-cid="${cid || ''}" data-kind="${sort}" data-tab="date" data-month="${monthShift(month, -1)}">‹</a>
-    <b>${+month.slice(5)}월 출석</b><a class="btn small" href="#" data-go="book" data-cid="${cid || ''}" data-kind="${sort}" data-tab="date" data-month="${monthShift(month, 1)}">›</a></div>
-    <p class="bk-lg"><span class="ok">●</span> 출석 <span class="late">지</span> 지각·조퇴 <span class="abs">✕</span> 결석 <span class="mk">보</span> 보강 <span class="abs" style="opacity:.55">○</span> 체크 안 함</p>`;
+  const ml = m => `href="#" data-go="book" data-cid="${cid || ''}" data-kind="${sort}" data-tab="date" data-month="${m}"`;
+  const nav = `<div class="b2-mnav"><a class="btn small" ${ml(monthShift(month, -1))}>‹</a><b>${month.slice(0, 4)}년 ${+month.slice(5)}월</b><a class="btn small" ${ml(monthShift(month, 1))}>›</a></div>
+    <p class="b2-lg"><span class="ok">●</span>출석 <span class="late">지</span>지각·조퇴 <span class="abs">✕</span>결석 <span class="mk">보</span>보강 <span class="none">○</span>체크 안 함</p>`;
   const rows = groups.map(([g, ss]) => `${g ? `<tr class="gh"><th colspan="${dates.length + 2}">${h(g)} · ${ss.length}명</th></tr>` : ''}` + ss.map(s => {
     const mc = cid ? cls.filter(c => inCls(s, c)) : myCls(s), c = mc.length ? mc : D.classes.filter(x => x.id === s.class_id);
-    let n = 0;
-    const cells = dates.map(d => { const a = attOf(s.id, d); if (a && COUNTED.has(a.status)) n++;
-      if (a) { const m = ATT_MARK[a.status]; return `<td class="${m[1]}">${m[0]}</td>`; }
+    let n = 0, ab = 0;
+    const cells = dates.map(d => { const a = attOf(s.id, d), td = d === D.today ? ' td' : ''; if (a && COUNTED.has(a.status)) n++; if (a && a.status === '결석') ab++;
+      if (a) { const m = ATT_MARK[a.status]; return `<td class="${m[1]}${td}">${m[0]}</td>`; }
       const mine = c.some(x => x.days.split(',').includes(wd(d)));
-      return `<td class="${mine ? (d <= D.today ? 'none' : '') : 'no'}">${mine && d <= D.today ? '○' : ''}</td>`; }).join('');
-    return `<tr><th class="nm"><a href="#" data-go="student" data-id="${s.id}">${gt(s)}${h(s.name)}</a></th>${cells}<td class="sum">${n}</td></tr>`; }).join('')).join('');
-  return nav + `<section class="card bk-date"><div class="table-wrap"><table class="bkd"><tr><th class="nm">이름</th>${dates.map(d => `<th class="${d === D.today ? 'today' : ''}">${+d.slice(8)}<small>${wd(d)}</small></th>`).join('')}<th>계</th></tr>${rows}</table></div></section>`;
+      return `<td class="${mine ? (d <= D.today ? 'none' : '') : 'no'}${td}">${mine && d <= D.today ? '○' : ''}</td>`; }).join('');
+    return `<tr><th class="nm"><a href="#" data-go="student" data-id="${s.id}">${gt(s)}${h(s.name)}</a></th>${cells}<td class="sum"><b>${n}</b>${ab ? `<small>✕${ab}</small>` : ''}</td></tr>`; }).join('')).join('');
+  return nav + `<section class="card b2-tbl"><div class="table-wrap"><table class="b2"><tr><th class="nm">이름</th>${dates.map(d => `<th class="${d === D.today ? 'td' : ''}">${+d.slice(8)}<small>${wd(d)}</small></th>`).join('')}<th class="sum">계</th></tr>${rows}</table></div></section>`;
 }
 
 // ---------- 보강 ----------
@@ -1065,6 +1065,8 @@ document.addEventListener('click', e => {
 });
 
 document.addEventListener('change', e => {
+  const bk = e.target.closest('[data-bk]');
+  if (bk) { go('book', Object.assign({}, S.p, { [bk.dataset.bk]: bk.value })); return; }
   const xd = e.target.closest('[data-exday]');
   if (xd && xd.value) { const fm = xd.closest('form'); fm.querySelectorAll('.xq-day .on').forEach(x => x.classList.remove('on')); xd.parentNode.classList.add('on'); xd.previousElementSibling.textContent = mdw(xd.value); return; }
   const mp = e.target.closest('[data-mkplan]');
@@ -1130,7 +1132,7 @@ MAIN.addEventListener('input', e => {
   const rn = e.target.closest('[data-rpnote]');
   if (rn) { const k = 'hills.rpnote.' + rn.dataset.month; try { const o = JSON.parse(localStorage.getItem(k) || '{}'); o[rn.dataset.rpnote] = rn.value; localStorage.setItem(k, JSON.stringify(o)); } catch (e2) { /* 무시 */ } return; }   // 한마디는 휴대폰에 바로 저장
   if (!e.target.closest('[data-form=stu-search]')) formDirty = true; });  // 검색칸은 저장할 입력이 아니다
-MAIN.addEventListener('change', e => { if (!e.target.closest('[data-nav], [data-form=stu-search], [data-rpnote], [data-mkplan], [data-exday]')) formDirty = true; });
+MAIN.addEventListener('change', e => { if (!e.target.closest('[data-nav], [data-form=stu-search], [data-rpnote], [data-mkplan], [data-exday], [data-bk]')) formDirty = true; });
 (() => {
   let x0 = 0, y0 = 0, t0 = 0, dx = 0, lock = '', on = false;
   const scrollsX = el => {
