@@ -750,14 +750,14 @@ function weeklyBackup() {
   let bk = null;
   try { bk = SpreadsheetApp.openById(props.getProperty('BACKUP_FILE_ID')); } catch (e) { /* 처음이거나 지워졌으면 새로 */ }
   if (!bk) { bk = SpreadsheetApp.create(ss.getName() + ' 백업'); props.setProperty('BACKUP_FILE_ID', bk.getId()); }
-  const tag = Utilities.formatDate(new Date(), TZ, 'yyyyMMdd').slice(2);   // 예: 261206
+  const tag = kstFmt_(new Date(), 'yyyyMMdd').slice(2);   // 예: 261206
   Object.keys(SCHEMA).filter(k => k !== 'log').forEach(k => {
     const vals = sheet_(k).getDataRange().getValues(), name = tag + ' ' + SCHEMA[k][0];
     const old = bk.getSheetByName(name);
     if (old) bk.deleteSheet(old);
     const sh = bk.insertSheet(name, bk.getSheets().length);
     if (vals.length && vals[0].length) sh.getRange(1, 1, vals.length, vals[0].length).setNumberFormat('@')
-      .setValues(vals.map(r => r.map(v => v instanceof Date ? Utilities.formatDate(v, TZ, 'yyyy-MM-dd') : cell_(v))));
+      .setValues(vals.map(r => r.map(v => v instanceof Date ? kstFmt_(v, 'yyyy-MM-dd') : cell_(v))));
   });
   // 오래된 주 지우기 · 새 파일의 빈 시트 지우기
   const tags = [...new Set(bk.getSheets().map(x => x.getName().slice(0, 6)).filter(t => /^\d{6}$/.test(t)))].sort().reverse();
