@@ -648,4 +648,27 @@ small.ck-sms { display: block; }
 .stC-r b { position: absolute; top: 34px; left: 0; right: 0; font-size: 1.15rem; } .stC-r span { font-size: .8rem; color: var(--muted); }
 .stC-dots { display: flex; align-items: center; justify-content: center; gap: 5px; margin: .5rem 0 .7rem; flex-wrap: wrap; } .stC-dots small { margin-right: .3rem; }
 .stC-dots i { width: 14px; height: 14px; border-radius: 50%; } .stC-dots i.ok { background: var(--green); } .stC-dots i.late { background: var(--orange); } .stC-dots i.abs { background: var(--red); }
+
+/* 보강 A+B */
+.mkA-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: .35rem; margin-bottom: .5rem; }
+.mkA-tabs a { display: flex; flex-direction: column; align-items: center; padding: .45rem 0; border-radius: 14px; background: var(--card); border: 1px solid var(--line); color: var(--muted); font-weight: 700; font-size: .85rem; text-decoration: none; }
+.mkA-tabs a b { font-size: 1.3rem; } .mkA-tabs b.red { color: var(--red); } .mkA-tabs b.yellow { color: var(--orange); } .mkA-tabs b.green { color: var(--green); }
+.mkA-tabs a.on { background: var(--board); color: #fff; border-color: var(--board); } .mkA-tabs a.on b { color: #fff; }
+.mkA-tip, .mkA-empty { text-align: center; margin: .2rem 0 .5rem; } .mkA-empty { padding: 1.5rem 0; }
+.mkA { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: .6rem 2.2rem .6rem .7rem; margin-bottom: .45rem; }
+.mkA-top { display: flex; align-items: center; gap: .4rem; }
+.mkA-nm { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: .2rem; } .mkA-nm a { text-decoration: none; color: inherit; }
+.mkA-nm small { width: 100%; color: var(--muted); font-size: .74rem; }
+.mkA-n { display: flex; flex-direction: column; align-items: center; line-height: 1.05; } .mkA-n b { font-size: 1.25rem; color: var(--red); } .mkA-n small { font-size: .62rem; color: var(--muted); white-space: nowrap; }
+.mkA-plus { min-height: 2.6rem; white-space: nowrap; padding: 0 .7rem; }
+.mkA-days { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; margin-top: .45rem; } .mkA-days > small { width: 100%; color: var(--muted); font-size: .72rem; }
+.mkA-days button, .mkA-days label { flex: 1 1 0; min-width: 3.6rem; min-height: 2.5rem; display: flex; align-items: center; justify-content: center; border-radius: 10px; border: 1px solid var(--line); background: var(--soft); color: var(--text); font: inherit; font-size: .84rem; font-weight: 700; padding: 0 .2rem; }
+.mkA-days label.o { position: relative; background: none; color: var(--muted); font-weight: 600; }
+.mkA-days label.o input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0; padding: 0; margin: 0; }
+.mkA-go { display: flex; justify-content: flex-end; margin-top: .45rem; } .mkA-go .btn { min-height: 2.6rem; }
+.mkA.done { opacity: .8; }
+.mkA-more { position: static; } .mkA-more > summary { position: absolute; top: .35rem; right: .3rem; list-style: none; width: 1.9rem; height: 1.9rem; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; color: var(--muted); border-radius: 8px; cursor: pointer; }
+.mkA-more > summary::-webkit-details-marker { display: none; } .mkA-more[open] > summary { background: var(--soft); }
+.mkA-menu { margin-top: .5rem; padding-top: .5rem; border-top: 1px dashed var(--line); }
+.mkA-links { text-align: center; font-size: .85rem; color: var(--muted); } .mkA-links a { color: var(--muted); } .mkA-links a.on { color: var(--primary); font-weight: 700; }
 </style>
