@@ -15,8 +15,17 @@ const BNAV = [['home', '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path
   ['makeups', '<path d="M16.5 3.5l4 4L8 20H4v-4z"/><path d="M14 6l4 4"/>', '보강'],
   ['students', '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.5a5 5 0 0 1 5.5 5"/>', '학생'],
   ['tuition', '<circle cx="12" cy="12" r="9"/><path d="M7 9l2 7 3-6 3 6 2-7M6.5 12h11"/>', '수강료'],
-  ['money', '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>', '지출'],
-  ['settings', '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>', '설정']];
+  ['money', '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>', '지출']];
+// 설정은 아래 메뉴 대신 위 머리의 ↻ 옆 톱니 버튼 (화면 틀이 예전 것이어도 여기서 만든다)
+(() => {
+  const rl = document.querySelector('.top [data-act=reload]');
+  if (!rl || document.querySelector('.top .set-btn')) return;
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'icon-btn set-btn'; b.dataset.go = 'settings'; b.setAttribute('aria-label', '설정');
+  b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
+  const box = document.createElement('span'); box.className = 'top-btns';
+  rl.parentNode.insertBefore(box, rl); box.appendChild(b); box.appendChild(rl);
+})();
 const BIC = p => '<svg class="bic" viewBox="0 0 24 24">' + p + '</svg>';
 const h = v => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g,
   c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -109,7 +118,7 @@ function toast(msg, err) {
 }
 
 // ================= 화면 전환 =================
-const UI_VER = '12-06e';
+const UI_VER = '12-06f';
 const MAIN = document.getElementById('main');
 // index.html 이 예전 것이어도 동작하도록, 앱 상자(#app)가 없으면 여기서 만든다
 let APP = document.getElementById('app');
@@ -147,7 +156,8 @@ function render() {
   const tab = { student: 'students', studentEdit: 'students', feeSheet: 'students', message: 'students', mksheet: 'makeups' }[S.view] || S.view;
   document.getElementById('tabs').innerHTML = TABS.map(([v, t]) =>
     `<a href="#" data-go="${v}" class="${tab === v ? 'on' : ''}">${t}</a>`).join('');
-  // 휴대폰: 메뉴 8개를 아래 탭바 한 줄에 (더보기 없음, 새로고침은 위 ↻ 버튼)
+  // 휴대폰: 메뉴 7개를 아래 탭바 한 줄에 (설정은 위 톱니, 새로고침은 위 ↻)
+  const sb = document.querySelector('.top .set-btn'); if (sb) sb.classList.toggle('on', tab === 'settings');
   document.getElementById('bnav').innerHTML = BNAV.map(([v, ic, t]) =>
     `<a href="#" data-go="${v}" class="${tab === v ? 'on' : ''}"><span aria-hidden="true">${BIC(ic)}</span>${t}</a>`).join('');
   document.getElementById('more').hidden = true;
